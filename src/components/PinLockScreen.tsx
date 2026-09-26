@@ -14,11 +14,13 @@ import {
   ArrowLeft,
   Download,
   Smartphone,
+  RefreshCw,
 } from 'lucide-react';
 import { setSessionUnlocked } from '../lib/pinAuth';
 import {
   submitAccountRequest,
   verify6DigitPinAccess,
+  fetchAllAccountRequests,
   formatPhoneDisplay,
   cleanPhoneNumber,
   getWhatsAppDirectLink,
@@ -26,6 +28,7 @@ import {
 } from '../lib/accountRequests';
 import { usePWAInstall } from '../lib/usePWAInstall';
 import { PWAInstallModal } from './PWAInstallModal';
+import { SyncUpdateModal } from './SyncUpdateModal';
 import toast from 'react-hot-toast';
 
 interface PinLockScreenProps {
@@ -39,7 +42,24 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
 
   // PWA Install State & Modal
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
+  const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
   const { isInstallable, isInstalled, install } = usePWAInstall();
+
+  // Handle Syncing directly from Lock Screen
+  const handlePerformSyncLockScreen = async () => {
+    try {
+      await fetchAllAccountRequests();
+      return {
+        success: true,
+        message: 'Permissões e acessos atualizados com o Firebase!',
+      };
+    } catch {
+      return {
+        success: false,
+        message: 'Falha ao conectar ao servidor. Verifique sua rede.',
+      };
+    }
+  };
 
   // 6-digit PIN state (Keypad)
   const [pin, setPin] = useState<string>('');
@@ -264,9 +284,19 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
       <div className="fixed top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none" />
       <div className="fixed bottom-1/4 left-1/2 -translate-x-1/2 translate-y-1/2 w-80 h-80 bg-emerald-600/10 rounded-full blur-3xl pointer-events-none" />
 
-      {/* Top Bar with PWA Download / Install button on Login Screen */}
-      {!isInstalled && (
-        <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10">
+      {/* Top Bar with Sync & PWA Download buttons on Login Screen */}
+      <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => setIsSyncModalOpen(true)}
+          className="px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-indigo-500/40 text-indigo-300 text-xs font-bold flex items-center gap-1.5 shadow-md active:scale-95 transition-all"
+          title="Buscar e baixar atualizações do servidor"
+        >
+          <RefreshCw className="w-3.5 h-3.5 text-indigo-400" />
+          <span>Atualizar</span>
+        </button>
+
+        {!isInstalled && (
           <button
             type="button"
             onClick={handleInstallClick}
@@ -276,8 +306,8 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
             <Download className="w-3.5 h-3.5" />
             <span className="hidden xs:inline">Baixar App</span>
           </button>
-        </div>
-      )}
+        )}
+      </div>
 
       <div className="relative w-full max-w-sm flex flex-col items-center text-center my-auto py-2">
         {/* Brand Icon */}
@@ -669,6 +699,13 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
       <PWAInstallModal
         isOpen={isInstallModalOpen}
         onClose={() => setIsInstallModalOpen(false)}
+      />
+
+      {/* Sync Update Modal */}
+      <SyncUpdateModal
+        isOpen={isSyncModalOpen}
+        onClose={() => setIsSyncModalOpen(false)}
+        onPerformSync={handlePerformSyncLockScreen}
       />
     </div>
   );

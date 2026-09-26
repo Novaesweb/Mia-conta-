@@ -14,7 +14,6 @@ import {
   Layers,
   Repeat,
   AlertCircle,
-  Globe,
 } from 'lucide-react';
 import { Expense, FilterStatus } from '../types';
 import {
@@ -27,11 +26,7 @@ import {
 
 interface ExpenseListProps {
   expenses: Expense[];
-  allExpenses?: Expense[];
   currentMonthKey?: string;
-  isShowingAllMonths?: boolean;
-  onToggleShowingAllMonths?: () => void;
-  onNavigateToMonth?: (monthKey: string) => void;
   onToggleStatus: (id: string) => void;
   onEdit: (expense: Expense) => void;
   onDelete: (id: string) => void;
@@ -42,11 +37,7 @@ interface ExpenseListProps {
 
 export const ExpenseList: React.FC<ExpenseListProps> = ({
   expenses,
-  allExpenses = [],
   currentMonthKey,
-  isShowingAllMonths = false,
-  onToggleShowingAllMonths,
-  onNavigateToMonth,
   onToggleStatus,
   onEdit,
   onDelete,
@@ -58,15 +49,8 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
   const [search, setSearch] = useState('');
   const [showPayAllConfirm, setShowPayAllConfirm] = useState(false);
 
-  // Determine active list to display
-  const displayExpenses = isShowingAllMonths && allExpenses.length > 0 ? allExpenses : expenses;
-
-  // Other months count
-  const otherMonthsExpenses = allExpenses.filter((e) => e.monthKey !== currentMonthKey);
-  const otherMonthsKeys = Array.from(new Set(otherMonthsExpenses.map((e) => e.monthKey))).sort();
-
-  // Filter logic
-  const filtered = displayExpenses.filter((exp) => {
+  // Filter logic for current month
+  const filtered = expenses.filter((exp) => {
     // Search match
     if (search.trim()) {
       const q = search.toLowerCase();
@@ -96,45 +80,13 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
   };
 
   // Counts for tabs
-  const allCount = displayExpenses.length;
-  const paidCount = displayExpenses.filter((e) => e.status === 'paid').length;
-  const pendingCount = displayExpenses.filter((e) => e.status === 'pending').length;
-  const overdueCount = displayExpenses.filter((e) => isOverdue(e.dueDate, e.status)).length;
+  const allCount = expenses.length;
+  const paidCount = expenses.filter((e) => e.status === 'paid').length;
+  const pendingCount = expenses.filter((e) => e.status === 'pending').length;
+  const overdueCount = expenses.filter((e) => isOverdue(e.dueDate, e.status)).length;
 
   return (
     <div className="space-y-2.5">
-      {/* Banner if user has expenses in other months and is looking at an empty or filtered month */}
-      {!isShowingAllMonths && otherMonthsExpenses.length > 0 && expenses.length === 0 && (
-        <div className="p-3 rounded-xl bg-indigo-950/60 border border-indigo-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
-          <div className="text-indigo-200">
-            <span className="font-bold text-white">
-              ℹ️ Você possui {otherMonthsExpenses.length} conta{otherMonthsExpenses.length > 1 ? 's' : ''} cadastrada{otherMonthsExpenses.length > 1 ? 's' : ''} em outro{otherMonthsExpenses.length > 1 ? 's' : ''} mês(es):
-            </span>
-            <div className="flex flex-wrap gap-1.5 mt-1">
-              {otherMonthsKeys.map((mk) => (
-                <button
-                  key={mk}
-                  type="button"
-                  onClick={() => onNavigateToMonth?.(mk)}
-                  className="px-2 py-0.5 rounded bg-indigo-800/60 hover:bg-indigo-700 text-indigo-100 font-bold border border-indigo-500/40 text-[11px] transition-all"
-                >
-                  Ir para {mk}
-                </button>
-              ))}
-            </div>
-          </div>
-          {onToggleShowingAllMonths && (
-            <button
-              type="button"
-              onClick={onToggleShowingAllMonths}
-              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs whitespace-nowrap active:scale-95 shadow-md"
-            >
-              Ver Todas as Contas
-            </button>
-          )}
-        </div>
-      )}
-
       {/* Action Bar & Controls */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 p-2 sm:p-2.5 rounded-xl shadow-sm">
         {/* Left: Filter Buttons */}
@@ -191,23 +143,6 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
             <AlertTriangle className="w-3 h-3 text-rose-400" />
             <span>Vencidas ({overdueCount})</span>
           </button>
-
-          {/* Toggle All Months vs Selected Month */}
-          {onToggleShowingAllMonths && allExpenses.length > 0 && (
-            <button
-              type="button"
-              onClick={onToggleShowingAllMonths}
-              className={`px-2 py-1 rounded-lg transition-all flex items-center gap-1 border ${
-                isShowingAllMonths
-                  ? 'bg-emerald-600/20 border-emerald-500/40 text-emerald-300'
-                  : 'bg-slate-800/60 border-slate-700/60 text-slate-400 hover:text-white'
-              }`}
-              title="Exibir contas de todos os meses ou apenas do mês atual"
-            >
-              <Globe className="w-3 h-3" />
-              <span>{isShowingAllMonths ? 'Todos os Meses' : 'Este Mês'}</span>
-            </button>
-          )}
         </div>
 
         {/* Right: Search & Actions */}
@@ -302,7 +237,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
           </div>
           <div>
             <h3 className="text-sm sm:text-base font-bold text-white">
-              Nenhuma conta encontrada
+              Nenhuma conta para este mês
             </h3>
             <p className="text-xs text-slate-400 max-w-sm mt-1">
               {search
@@ -318,7 +253,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
             className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-md active:scale-95 transition-all"
           >
             <Plus className="w-4 h-4" />
-            <span>Cadastrar Primeira Conta</span>
+            <span>Cadastrar Conta</span>
           </button>
         </div>
       ) : (
@@ -404,7 +339,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                         <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px] font-bold">
                           <Layers className="w-2.5 h-2.5" />
                           <span>
-                            {exp.installmentDetails.installmentNumber}/
+                            Parcela {exp.installmentDetails.installmentNumber}/
                             {exp.installmentDetails.totalInstallments}
                           </span>
                         </span>
@@ -414,13 +349,6 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                         <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">
                           <Repeat className="w-2.5 h-2.5" />
                           <span>Fixa</span>
-                        </span>
-                      )}
-
-                      {/* Month badge if displaying all months */}
-                      {isShowingAllMonths && (
-                        <span className="px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 text-[10px] border border-slate-700">
-                          {exp.monthKey}
                         </span>
                       )}
                     </div>

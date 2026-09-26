@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import toast, { Toaster } from 'react-hot-toast';
 import {
   Wallet,
@@ -75,6 +75,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { ApprovalPanelModal } from './components/ApprovalPanelModal';
 import { DueRemindersModal } from './components/DueRemindersModal';
 import { PWAInstallModal } from './components/PWAInstallModal';
+import { SyncUpdateModal } from './components/SyncUpdateModal';
 import { usePWAInstall } from './lib/usePWAInstall';
 import {
   notifyBillAdded,
@@ -83,7 +84,7 @@ import {
   formatDisplayDate,
 } from './lib/notifications';
 import { formatBRL } from './lib/constants';
-import { Bell, Download } from 'lucide-react';
+import { Bell, Download, RefreshCw } from 'lucide-react';
 
 export default function App() {
   // Session & Authentication State
@@ -99,6 +100,7 @@ export default function App() {
   const [isApprovalPanelOpen, setIsApprovalPanelOpen] = useState(false);
   const [isRemindersModalOpen, setIsRemindersModalOpen] = useState(false);
   const [isPWAInstallModalOpen, setIsPWAInstallModalOpen] = useState(false);
+  const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
   const { isInstalled: isPWAInstalled } = usePWAInstall();
   const prevPendingCountRef = useRef<number>(0);
 
@@ -110,7 +112,6 @@ export default function App() {
 
   const [currentMonthKey, setCurrentMonthKey] = useState<string>(initialMonthKey);
   const [activeTab, setActiveTab] = useState<ViewTab>('overview');
-  const [isShowingAllMonths, setIsShowingAllMonths] = useState<boolean>(false);
 
   // Firebase state
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -950,6 +951,40 @@ export default function App() {
     toast.success('Todos os dados foram zerados com sucesso.');
   };
 
+  // Handle Interactive Sync with Progress Modal
+  const handlePerformSync = useCallback(async () => {
+    try {
+      if (currentUser) {
+        const remoteData = await fetchAllFirestoreData(currentUser.uid);
+        setExpenses(remoteData.expenses);
+        saveExpenses(remoteData.expenses);
+        setInstallmentGroups(remoteData.installmentGroups);
+        saveInstallments(remoteData.installmentGroups);
+        setRecurringTemplates(remoteData.recurringTemplates);
+        saveRecurring(remoteData.recurringTemplates);
+        if (remoteData.settings && remoteData.settings.monthlyIncome > 0) {
+          setSettings(remoteData.settings);
+          saveSettings(remoteData.settings);
+        }
+      } else {
+        const cached = loadStoredData();
+        setExpenses(cached.expenses);
+        setInstallmentGroups(cached.installmentGroups);
+        setRecurringTemplates(cached.recurringTemplates);
+        setSettings(cached.settings);
+      }
+      return {
+        success: true,
+        message: 'Tudo 100% atualizado e sincronizado com o Firebase!',
+      };
+    } catch {
+      return {
+        success: false,
+        message: 'Falha ao buscar dados na nuvem. Verifique sua conexão.',
+      };
+    }
+  }, [currentUser]);
+
   // Lock the app screen with 6-digit PIN
   const handleLockApp = () => {
     setSessionUnlocked(false);
@@ -1063,6 +1098,17 @@ export default function App() {
               <CloudCheck className={`w-3.5 h-3.5 ${isFirebaseConnected ? 'text-emerald-400' : 'text-slate-500'}`} />
               <span>{isFirebaseConnected ? 'Firebase Ativo' : 'Conectando...'}</span>
             </div>
+
+            {/* Botão Atualizar com Porcentagem e Sincronização */}
+            <button
+              type="button"
+              onClick={() => setIsSyncModalOpen(true)}
+              className="px-2.5 py-1 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 text-indigo-300 hover:text-white border border-indigo-500/40 text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm active:scale-95"
+              title="Buscar e baixar atualizações do Firebase em tempo real"
+            >
+              <RefreshCw className="w-3.5 h-3.5 text-indigo-400" />
+              <span>Atualizar</span>
+            </button>
 
             {/* Due Reminders Bell Button & Badge */}
             <button
@@ -1272,14 +1318,7 @@ export default function App() {
           {activeTab === 'overview' && (
             <ExpenseList
               expenses={monthExpenses}
-              allExpenses={expenses}
               currentMonthKey={currentMonthKey}
-              isShowingAllMonths={isShowingAllMonths}
-              onToggleShowingAllMonths={() => setIsShowingAllMonths(!isShowingAllMonths)}
-              onNavigateToMonth={(mKey) => {
-                setCurrentMonthKey(mKey);
-                setIsShowingAllMonths(false);
-              }}
               onToggleStatus={handleToggleStatus}
               onEdit={(exp) => {
                 setEditingExpense(exp);
@@ -1443,6 +1482,12 @@ export default function App() {
       <PWAInstallModal
         isOpen={isPWAInstallModalOpen}
         onClose={() => setIsPWAInstallModalOpen(false)}
+      />
+
+      <SyncUpdateModal
+        isOpen={isSyncModalOpen}
+        onClose={() => setIsSyncModalOpen(false)}
+        onPerformSync={handlePerformSync}
       />
     </div>
   );
