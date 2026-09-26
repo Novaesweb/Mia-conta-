@@ -1,0 +1,312 @@
+import React, { useState, useRef } from 'react';
+import {
+  X,
+  Settings,
+  DollarSign,
+  Download,
+  Upload,
+  RefreshCw,
+  Trash2,
+  Check,
+  ShieldCheck,
+  FileJson,
+  KeyRound,
+  Lock,
+  Cloud,
+  CloudCheck,
+} from 'lucide-react';
+import { UserFinancialSettings } from '../types';
+import { formatBRL } from '../lib/constants';
+import { ChangePinModal } from './ChangePinModal';
+
+interface SettingsModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  settings: UserFinancialSettings;
+  onSaveSettings: (settings: UserFinancialSettings) => void;
+  onExportBackupJSON: () => void;
+  onImportBackupJSON: (content: string) => void;
+  onClearAll: () => void;
+  isFirebaseConnected?: boolean;
+  onForceSyncFirebase?: () => void;
+}
+
+export const SettingsModal: React.FC<SettingsModalProps> = ({
+  isOpen,
+  onClose,
+  settings,
+  onSaveSettings,
+  onExportBackupJSON,
+  onImportBackupJSON,
+  onClearAll,
+  isFirebaseConnected = true,
+  onForceSyncFirebase,
+}) => {
+  const [income, setIncome] = useState(String(settings.monthlyIncome));
+  const [intervalSecs, setIntervalSecs] = useState(String(settings.phraseIntervalSeconds || 60));
+  const [showBanner, setShowBanner] = useState(settings.showMotivationalBanner ?? true);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [isChangePinOpen, setIsChangePinOpen] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  if (!isOpen) return null;
+
+  const handleManualSync = async () => {
+    if (!onForceSyncFirebase) return;
+    setIsSyncing(true);
+    try {
+      await onForceSyncFirebase();
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsedIncome = parseFloat(income.replace(',', '.'));
+    const parsedInterval = parseInt(intervalSecs, 10);
+
+    onSaveSettings({
+      monthlyIncome: !isNaN(parsedIncome) && parsedIncome >= 0 ? parsedIncome : settings.monthlyIncome,
+      currency: 'BRL',
+      phraseIntervalSeconds: !isNaN(parsedInterval) && parsedInterval >= 10 ? parsedInterval : 60,
+      showMotivationalBanner: showBanner,
+    });
+    onClose();
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const content = event.target?.result as string;
+      if (content) {
+        onImportBackupJSON(content);
+        onClose();
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/75 backdrop-blur-sm animate-in fade-in">
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+        {/* Header */}
+        <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-800 bg-slate-900/80">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
+              <Settings className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-white">Configurações & Backup</h3>
+              <p className="text-[11px] text-slate-400">Renda, backup de dados e preferências</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="overflow-y-auto p-4 space-y-4 flex-1 text-xs sm:text-sm">
+          <form onSubmit={handleSave} className="space-y-3.5">
+            {/* Monthly Income */}
+            <div>
+              <label className="block text-slate-300 font-medium mb-1">
+                Renda Mensal Líquida (R$)
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-2 text-slate-500 text-xs">R$</span>
+                <input
+                  type="number"
+                  step="50"
+                  required
+                  value={income}
+                  onChange={(e) => setIncome(e.target.value)}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-8 pr-3 py-2 text-white focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+              <p className="text-[11px] text-slate-500 mt-1">
+                Usado para o cálculo automático do seu <b>Saldo Livre Previsto</b> do mês.
+              </p>
+            </div>
+
+            {/* Quote Banner Interval */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-slate-300 font-medium mb-1">
+                  Troca de Frases (segundos)
+                </label>
+                <input
+                  type="number"
+                  min="10"
+                  max="300"
+                  value={intervalSecs}
+                  onChange={(e) => setIntervalSecs(e.target.value)}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-300 font-medium mb-1">
+                  Exibir Frases
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowBanner(!showBanner)}
+                  className={`w-full py-2 px-3 rounded-lg border text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 ${
+                    showBanner
+                      ? 'bg-indigo-600/20 border-indigo-500/30 text-indigo-300'
+                      : 'bg-slate-800 border-slate-700 text-slate-400'
+                  }`}
+                >
+                  <Check className={`w-3.5 h-3.5 ${showBanner ? 'opacity-100' : 'opacity-0'}`} />
+                  <span>{showBanner ? 'Ativado' : 'Oculto'}</span>
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="w-full py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition-colors shadow-sm"
+            >
+              Salvar Preferências
+            </button>
+          </form>
+
+          {/* Security & Access PIN Section */}
+          <div className="pt-3 border-t border-slate-800 space-y-2">
+            <h4 className="text-xs font-bold text-slate-300 flex items-center gap-1.5 uppercase tracking-wider">
+              <Lock className="w-3.5 h-3.5 text-indigo-400" />
+              <span>Segurança do App</span>
+            </h4>
+            <button
+              type="button"
+              onClick={() => setIsChangePinOpen(true)}
+              className="w-full p-2.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/80 text-xs font-medium flex items-center justify-between transition-colors"
+            >
+              <div className="flex items-center gap-2">
+                <KeyRound className="w-3.5 h-3.5 text-indigo-400" />
+                <span>Alterar Código de 6 Dígitos</span>
+              </div>
+              <span className="text-[11px] text-indigo-400 font-semibold">Modificar</span>
+            </button>
+          </div>
+
+          {/* Firebase Cloud Sync Section */}
+          <div className="pt-3 border-t border-slate-800 space-y-2">
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-bold text-slate-300 flex items-center gap-1.5 uppercase tracking-wider">
+                <Cloud className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Nuvem Firebase Firestore</span>
+              </h4>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold">
+                {isFirebaseConnected ? 'Conectado & Salvo' : 'Conectando...'}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              Todos os seus registros (despesas, parcelamentos e contas fixas) são gravados automaticamente e permanentemente na nuvem.
+            </p>
+            {onForceSyncFirebase && (
+              <button
+                type="button"
+                onClick={handleManualSync}
+                disabled={isSyncing}
+                className="w-full p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+              >
+                <CloudCheck className={`w-3.5 h-3.5 text-emerald-400 ${isSyncing ? 'animate-spin' : ''}`} />
+                <span>{isSyncing ? 'Gravando no Firebase...' : 'Confirmar & Gravar no Firebase Agora'}</span>
+              </button>
+            )}
+          </div>
+
+          {/* Backup Section */}
+          <div className="pt-3 border-t border-slate-800 space-y-2.5">
+            <h4 className="text-xs font-bold text-slate-300 flex items-center gap-1.5 uppercase tracking-wider">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Backup e Dados</span>
+            </h4>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={onExportBackupJSON}
+                className="p-2.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/80 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
+                title="Baixar cópia de segurança completa em JSON"
+              >
+                <Download className="w-3.5 h-3.5 text-indigo-400" />
+                <span>Exportar JSON</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="p-2.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/80 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
+                title="Restaurar backup a partir de arquivo JSON"
+              >
+                <Upload className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Restaurar JSON</span>
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json"
+                className="hidden"
+                onChange={handleFileChange}
+              />
+            </div>
+
+            <div className="pt-2 flex items-center justify-end">
+              {!confirmClear ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmClear(true)}
+                  className="text-xs text-rose-400 hover:text-rose-300 flex items-center gap-1 transition-colors"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>Zerar todos os dados</span>
+                </button>
+              ) : (
+                <div className="flex items-center gap-1">
+                  <span className="text-[11px] text-rose-400">Tem certeza que deseja apagar tudo?</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClearAll();
+                      setConfirmClear(false);
+                      onClose();
+                    }}
+                    className="text-xs font-bold text-rose-400 hover:underline px-1"
+                  >
+                    Sim, zerar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClear(false)}
+                    className="text-xs text-slate-400 hover:text-white px-1"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Change PIN Modal */}
+      <ChangePinModal
+        isOpen={isChangePinOpen}
+        onClose={() => setIsChangePinOpen(false)}
+      />
+    </div>
+  );
+};

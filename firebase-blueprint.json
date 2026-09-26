@@ -1,0 +1,116 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "User profile holding general preferences and identity info",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "email"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "An individual monthly expense or installment bill",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "description": { "type": "string", "maxLength": 200 },
+        "amount": { "type": "number" },
+        "dueDate": { "type": "string" },
+        "monthKey": { "type": "string" },
+        "category": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "paid"] },
+        "paidAt": { "type": "string" },
+        "type": { "type": "string", "enum": ["single", "installment", "recurring"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "description", "amount", "dueDate", "monthKey", "category", "paymentMethod", "status", "type"]
+    },
+    "InstallmentGroup": {
+      "title": "Installment Group",
+      "description": "An installment purchase tracked over multiple months",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "totalAmount": { "type": "number" },
+        "installmentAmount": { "type": "number" },
+        "totalInstallments": { "type": "number" },
+        "paidInstallments": { "type": "number" },
+        "firstDueDate": { "type": "string" },
+        "lastDueDate": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "completed"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "title", "category", "paymentMethod", "totalAmount", "installmentAmount", "totalInstallments", "paidInstallments", "firstDueDate", "status"]
+    },
+    "RecurringTemplate": {
+      "title": "Recurring Template",
+      "description": "Fixed recurring monthly expense template",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string", "maxLength": 200 },
+        "amount": { "type": "number" },
+        "dueDay": { "type": "number" },
+        "category": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "active": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "title", "amount", "dueDay", "category", "paymentMethod", "active"]
+    },
+    "FinancialSettings": {
+      "title": "Financial Settings",
+      "description": "User financial preferences and monthly income",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "monthlyIncome": { "type": "number" },
+        "currency": { "type": "string" },
+        "phraseIntervalSeconds": { "type": "number" },
+        "showMotivationalBanner": { "type": "boolean" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["userId", "monthlyIncome", "currency"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profile document"
+    },
+    "users/{userId}/expenses/{expenseId}": {
+      "schema": "Expense",
+      "description": "User individual expenses and installment items"
+    },
+    "users/{userId}/installmentGroups/{groupId}": {
+      "schema": "InstallmentGroup",
+      "description": "User installment purchase groups"
+    },
+    "users/{userId}/recurringTemplates/{templateId}": {
+      "schema": "RecurringTemplate",
+      "description": "User recurring expense templates"
+    },
+    "users/{userId}/settings/financial": {
+      "schema": "FinancialSettings",
+      "description": "User financial parameters and income settings"
+    }
+  }
+}

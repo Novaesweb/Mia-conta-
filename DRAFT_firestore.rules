@@ -1,0 +1,149 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 0.1 Connectivity Test
+    match /test/connection {
+      allow get: if true; 
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Auth tokens NEVER contain custom claims.
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             getUserRole() == 'admin';
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+       return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entity Validations ---
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'workerId', 'name', 'email', 'role', 'shift']) &&
+             data.uid == request.auth.uid &&
+             data.name is string && data.name.size() <= 100 &&
+             data.workerId is string && data.workerId.size() <= 20 &&
+             data.email is string && data.email.size() <= 100 &&
+             data.role in ['employee', 'admin'] &&
+             data.shift is string &&
+             (!('active' in data) || data.active is bool) &&
+             (!('sector' in data) || data.sector is string);
+    }
+
+    function isValidShipment(data) {
+      return data.keys().hasAll(['shipmentNumber', 'employeeId', 'employeeName', 'shift', 'startedAt', 'status', 'sector']) &&
+             data.shipmentNumber is string && data.shipmentNumber.size() <= 50 &&
+             data.employeeId == request.auth.uid &&
+             data.employeeName is string && data.employeeName.size() <= 100 &&
+             data.shift is string &&
+             data.status in ['in_progress', 'finished'] &&
+             data.sector is string &&
+             data.startedAt is string &&
+             (!('finishedAt' in data) || data.finishedAt is string) &&
+             (!('volumesCount' in data) || data.volumesCount is string || data.volumesCount is number);
+    }
+
+    function isValidTVData(data) {
+      return data.occupiedDocks is number &&
+             data.trucksToLoad is number &&
+             data.separatedShipments is number &&
+             data.trucksOnStreet is number &&
+             data.updatedAt is string;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      // Hardened Rule: Only the owner or an admin can read a user profile.
+      // (Exception: if the app needs to list all names in a leaderboard, we might need list permission for all)
+      allow get: if isSignedIn() && (isOwner(userId) || isAdmin());
+      
+      // RankingView needs to read shipments, not users.
+      // AdminView needs to list all users.
+      allow list: if isAdmin();
+      
+      allow create: if isSignedIn() && isValidUser(incoming());
+      
+      allow update: if (isAdmin() && isValidUser(incoming())) || (
+        isOwner(userId) && 
+        isValidUser(incoming()) &&
+        incoming().role == existing().role && // Prevent self-promotion
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'shift', 'sector', 'active'])
+      );
+      
+      allow delete: if isAdmin();
+    }
+
+    match /shipments/{shipmentId} {
+      allow list: if isSignedIn(); // For Ranking and History
+      allow get: if isSignedIn();
+      
+      allow create: if isSignedIn() && isValidShipment(incoming()) && isValidId(shipmentId);
+      
+      allow update: if (isAdmin() && isValidShipment(incoming())) || (
+        isSignedIn() && 
+        existing().employeeId == request.auth.uid &&
+        existing().status == 'in_progress' &&
+        incoming().status == 'finished' && 
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'finishedAt', 'volumesCount']) &&
+        isValidShipment(incoming())
+      );
+      
+      allow delete: if isAdmin();
+    }
+
+    match /dailyConfigs/{date} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /docks/{dockId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /trucks/{truckId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /settings/tv_dashboard {
+      allow read: if isSignedIn();
+      allow create: if isAdmin() && isValidTVData(incoming());
+      allow update: if (isAdmin() && isValidTVData(incoming())) || (
+        isSignedIn() && 
+        incoming().diff(existing()).affectedKeys().hasOnly(['trucksToLoad', 'updatedAt']) &&
+        incoming().trucksToLoad == (existing().trucksToLoad - 1) &&
+        incoming().trucksToLoad >= 0 &&
+        isValidTVData(incoming())
+      );
+    }
+  }
+}
