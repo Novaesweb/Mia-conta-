@@ -21,6 +21,7 @@ import {
   submitAccountRequest,
   verify6DigitPinAccess,
   fetchAllAccountRequests,
+  subscribeToAccountRequests,
   formatPhoneDisplay,
   cleanPhoneNumber,
   getWhatsAppDirectLink,
@@ -43,17 +44,29 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
   // PWA Install State & Modal
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
+  const [isCloudConnected, setIsCloudConnected] = useState(true);
   const { isInstallable, isInstalled, install } = usePWAInstall();
+
+  // Auto-subscribe to Firestore on Login Screen to always have 100% same data as the website
+  useEffect(() => {
+    fetchAllAccountRequests().catch(() => setIsCloudConnected(false));
+    const unsubscribe = subscribeToAccountRequests(() => {
+      setIsCloudConnected(true);
+    });
+    return () => unsubscribe();
+  }, []);
 
   // Handle Syncing directly from Lock Screen
   const handlePerformSyncLockScreen = async () => {
     try {
       await fetchAllAccountRequests();
+      setIsCloudConnected(true);
       return {
         success: true,
-        message: 'Permissões e acessos atualizados com o Firebase!',
+        message: 'Permissões e dados sincronizados com o Firebase!',
       };
     } catch {
+      setIsCloudConnected(false);
       return {
         success: false,
         message: 'Falha ao conectar ao servidor. Verifique sua rede.',
@@ -284,7 +297,14 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
       <div className="fixed top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none" />
       <div className="fixed bottom-1/4 left-1/2 -translate-x-1/2 translate-y-1/2 w-80 h-80 bg-emerald-600/10 rounded-full blur-3xl pointer-events-none" />
 
-      {/* Top Bar with Sync & PWA Download buttons on Login Screen */}
+      {/* Top Bar with Cloud status, Sync & PWA Download buttons on Login Screen */}
+      <div className="absolute top-3 left-3 sm:top-4 sm:left-4 z-10">
+        <div className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-slate-900/90 border border-slate-800 text-[11px] font-medium text-slate-300 shadow-sm">
+          <span className={`w-2 h-2 rounded-full ${isCloudConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
+          <span className="hidden xs:inline">{isCloudConnected ? 'Nuvem Conectada' : 'Offline'}</span>
+        </div>
+      </div>
+
       <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 flex items-center gap-1.5">
         <button
           type="button"
