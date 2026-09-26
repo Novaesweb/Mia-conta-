@@ -74,6 +74,8 @@ import { ReportsView } from './components/ReportsView';
 import { SettingsModal } from './components/SettingsModal';
 import { ApprovalPanelModal } from './components/ApprovalPanelModal';
 import { DueRemindersModal } from './components/DueRemindersModal';
+import { PWAInstallModal } from './components/PWAInstallModal';
+import { usePWAInstall } from './lib/usePWAInstall';
 import {
   notifyBillAdded,
   checkAndNotify3DaysDue,
@@ -81,7 +83,7 @@ import {
   formatDisplayDate,
 } from './lib/notifications';
 import { formatBRL } from './lib/constants';
-import { Bell } from 'lucide-react';
+import { Bell, Download } from 'lucide-react';
 
 export default function App() {
   // Session & Authentication State
@@ -96,6 +98,8 @@ export default function App() {
   const [accountRequests, setAccountRequests] = useState<AccountRequest[]>([]);
   const [isApprovalPanelOpen, setIsApprovalPanelOpen] = useState(false);
   const [isRemindersModalOpen, setIsRemindersModalOpen] = useState(false);
+  const [isPWAInstallModalOpen, setIsPWAInstallModalOpen] = useState(false);
+  const { isInstalled: isPWAInstalled } = usePWAInstall();
   const prevPendingCountRef = useRef<number>(0);
 
   // Current Month Navigation (YYYY-MM)
@@ -1067,6 +1071,19 @@ export default function App() {
               )}
             </button>
 
+            {/* Baixar / Instalar App Button */}
+            {!isPWAInstalled && (
+              <button
+                type="button"
+                onClick={() => setIsPWAInstallModalOpen(true)}
+                className="hidden sm:flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20 text-xs font-semibold transition-all active:scale-95 shadow-sm"
+                title="Instalar ou Baixar o Aplicativo no Celular"
+              >
+                <Download className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Baixar App</span>
+              </button>
+            )}
+
             {/* Admin Approvals Button & Badge with real-time pending counter */}
             {isAdmin && (
               <button
@@ -1398,6 +1415,11 @@ export default function App() {
         onClose={() => setIsRemindersModalOpen(false)}
         expenses={expenses}
         onTogglePay={handleToggleStatus}
+      />
+
+      <PWAInstallModal
+        isOpen={isPWAInstallModalOpen}
+        onClose={() => setIsPWAInstallModalOpen(false)}
       />
     </div>
   );

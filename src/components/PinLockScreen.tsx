@@ -8,12 +8,12 @@ import {
   Phone,
   KeyRound,
   UserPlus,
-  LogIn,
   Clock,
   MessageCircle,
   Sparkles,
   ArrowLeft,
-  ShieldAlert,
+  Download,
+  Smartphone,
 } from 'lucide-react';
 import { setSessionUnlocked } from '../lib/pinAuth';
 import {
@@ -24,6 +24,8 @@ import {
   getWhatsAppDirectLink,
   saveSession,
 } from '../lib/accountRequests';
+import { usePWAInstall } from '../lib/usePWAInstall';
+import { PWAInstallModal } from './PWAInstallModal';
 import toast from 'react-hot-toast';
 
 interface PinLockScreenProps {
@@ -34,6 +36,10 @@ interface PinLockScreenProps {
 export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
   // Main view modes: 'pin' (6-digit keypad) | 'register' (new user signup form)
   const [viewMode, setViewMode] = useState<'pin' | 'register'>('pin');
+
+  // PWA Install State & Modal
+  const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
+  const { isInstallable, isInstalled, install } = usePWAInstall();
 
   // 6-digit PIN state (Keypad)
   const [pin, setPin] = useState<string>('');
@@ -76,6 +82,18 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
   const handleRegConfirmPinChange = (val: string) => {
     const digitsOnly = val.replace(/\D/g, '').slice(0, 6);
     setRegConfirmPin(digitsOnly);
+  };
+
+  // Quick Install Handler from Login Screen
+  const handleInstallClick = async () => {
+    if (isInstallable) {
+      const res = await install();
+      if (res === 'accepted') {
+        toast.success('Aplicativo instalado no celular com sucesso!', { icon: '📱' });
+        return;
+      }
+    }
+    setIsInstallModalOpen(true);
   };
 
   // Verify entered 6-digit PIN
@@ -246,7 +264,22 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
       <div className="fixed top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none" />
       <div className="fixed bottom-1/4 left-1/2 -translate-x-1/2 translate-y-1/2 w-80 h-80 bg-emerald-600/10 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="relative w-full max-w-sm flex flex-col items-center text-center my-auto py-3">
+      {/* Top Bar with PWA Download / Install button on Login Screen */}
+      {!isInstalled && (
+        <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10">
+          <button
+            type="button"
+            onClick={handleInstallClick}
+            className="px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/40 text-emerald-400 text-xs font-bold flex items-center gap-1.5 shadow-md active:scale-95 transition-all"
+            title="Instalar ou Baixar o Aplicativo no Celular"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden xs:inline">Baixar App</span>
+          </button>
+        </div>
+      )}
+
+      <div className="relative w-full max-w-sm flex flex-col items-center text-center my-auto py-2">
         {/* Brand Icon */}
         <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-600 to-emerald-500 p-0.5 shadow-xl shadow-indigo-600/20 mb-2 animate-in zoom-in-90 duration-300">
           <div className="w-full h-full bg-slate-950 rounded-[14px] flex items-center justify-center">
@@ -261,7 +294,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
         <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white mb-0.5">
           Contas em Dia
         </h1>
-        <p className="text-xs text-slate-400 mb-4">
+        <p className="text-xs text-slate-400 mb-3.5">
           {viewMode === 'pin'
             ? 'Digite seu código de 6 dígitos para acessar'
             : 'Criar cadastro com código de 6 dígitos'}
@@ -274,7 +307,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
           <div className="w-full flex flex-col items-center animate-in fade-in duration-200">
             {/* 6 Digit Slots */}
             <div
-              className={`flex items-center justify-center gap-2 sm:gap-2.5 mb-3 transition-transform ${
+              className={`flex items-center justify-center gap-2 sm:gap-2.5 mb-2.5 transition-transform ${
                 isPinError ? 'animate-shake' : ''
               }`}
             >
@@ -305,7 +338,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
             </div>
 
             {/* Error or Hint Message */}
-            <div className="h-5 mb-3 flex items-center justify-center text-xs">
+            <div className="h-5 mb-2.5 flex items-center justify-center text-xs">
               {isVerifying ? (
                 <span className="text-indigo-400 font-semibold flex items-center gap-1.5 animate-pulse">
                   <KeyRound className="w-3.5 h-3.5" />
@@ -322,7 +355,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
             </div>
 
             {/* Touch Keypad */}
-            <div className="w-full max-w-[260px] grid grid-cols-3 gap-2 mb-4">
+            <div className="w-full max-w-[260px] grid grid-cols-3 gap-2 mb-3.5">
               {keys.map((k, i) => {
                 if (k === 'clear') {
                   return (
@@ -366,19 +399,30 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
               })}
             </div>
 
-            {/* Link to Registration */}
-            <div className="w-full pt-2 border-t border-slate-900 flex flex-col items-center gap-1.5">
+            {/* Actions: Registration & Install Button */}
+            <div className="w-full pt-2.5 border-t border-slate-900 flex flex-col items-center gap-2">
               <button
                 type="button"
                 onClick={() => {
                   setViewMode('register');
                   setRegSuccessData(null);
                 }}
-                className="px-4 py-2 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-emerald-500/40 text-emerald-400 hover:text-emerald-300 text-xs font-bold inline-flex items-center gap-1.5 transition-all shadow-sm active:scale-95"
+                className="w-full py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-emerald-500/40 text-emerald-400 hover:text-emerald-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95"
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 <span>Não tem acesso? Solicitar Cadastro</span>
               </button>
+
+              {!isInstalled && (
+                <button
+                  type="button"
+                  onClick={handleInstallClick}
+                  className="w-full py-2 rounded-xl bg-indigo-950/40 hover:bg-indigo-900/50 border border-indigo-500/30 text-indigo-300 hover:text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all active:scale-95"
+                >
+                  <Smartphone className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>Baixar / Instalar Aplicativo no Celular</span>
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -559,7 +603,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                     onClick={() => setViewMode('pin')}
                     className="text-xs text-slate-400 hover:text-white transition-colors inline-flex items-center gap-1"
                   >
-                    <ArrowLeft className="w-3 h-3" />
+                    <ArrowLeft className="w-3 3" />
                     <span>Já tenho código, voltar para o teclado</span>
                   </button>
                 </div>
@@ -620,6 +664,12 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
           </div>
         </div>
       )}
+
+      {/* PWA Install Modal */}
+      <PWAInstallModal
+        isOpen={isInstallModalOpen}
+        onClose={() => setIsInstallModalOpen(false)}
+      />
     </div>
   );
 };

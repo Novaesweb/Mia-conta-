@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f46e5" />
+      <stop offset="50%" stop-color="#6366f1" />
+      <stop offset="100%" stop-color="#10b981" />
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e1b4b" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity="0.45" />
+    </filter>
+  </defs>
+
+  <!-- Background with rounded corners -->
+  <rect width="512" height="512" rx="115" fill="url(#bgGrad)" />
+
+  <!-- Inner glowing border -->
+  <rect x="12" y="12" width="488" height="488" rx="103" fill="none" stroke="#ffffff" stroke-width="4" stroke-opacity="0.25" />
+
+  <!-- Main Financial Card / Shield Shape -->
+  <g filter="url(#shadow)">
+    <!-- Credit Card Shape -->
+    <rect x="96" y="140" width="320" height="200" rx="24" fill="url(#cardGrad)" stroke="#6366f1" stroke-width="6" />
+    <!-- Magnetic strip or header -->
+    <rect x="96" y="180" width="320" height="36" fill="#312e81" opacity="0.8" />
+    <!-- Chip -->
+    <rect x="136" y="240" width="54" height="42" rx="8" fill="#fbbf24" stroke="#d97706" stroke-width="3" />
+    <!-- Mini balance lines -->
+    <rect x="216" y="248" width="160" height="10" rx="5" fill="#94a3b8" />
+    <rect x="216" y="268" width="100" height="10" rx="5" fill="#64748b" />
+  </g>
+
+  <!-- Green Checkmark Badge -->
+  <g filter="url(#shadow)">
+    <circle cx="360" cy="340" r="56" fill="#10b981" stroke="#ffffff" stroke-width="6" />
+    <path d="M336 340 L352 356 L384 324" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+
+  <!-- Lock Icon Top Right -->
+  <g transform="translate(360, 110)">
+    <circle cx="0" cy="0" r="28" fill="#6366f1" stroke="#ffffff" stroke-width="3" />
+    <path d="M-8 -2 L-8 -8 A8 8 0 0 1 8 -8 L8 -2 M-10 -2 L10 -2 L10 10 L-10 10 Z" fill="#ffffff" />
+  </g>
+</svg>

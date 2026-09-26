@@ -5,19 +5,20 @@ import {
   DollarSign,
   Download,
   Upload,
-  RefreshCw,
   Trash2,
   Check,
   ShieldCheck,
-  FileJson,
   KeyRound,
   Lock,
   Cloud,
   CloudCheck,
+  Smartphone,
+  Sparkles,
 } from 'lucide-react';
 import { UserFinancialSettings } from '../types';
-import { formatBRL } from '../lib/constants';
 import { ChangePinModal } from './ChangePinModal';
+import { PWAInstallModal } from './PWAInstallModal';
+import { usePWAInstall } from '../lib/usePWAInstall';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -51,7 +52,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [showBanner, setShowBanner] = useState(settings.showMotivationalBanner ?? true);
   const [confirmClear, setConfirmClear] = useState(false);
   const [isChangePinOpen, setIsChangePinOpen] = useState(false);
+  const [isPWAInstallOpen, setIsPWAInstallOpen] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+
+  const { isInstalled, isInstallable } = usePWAInstall();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -98,53 +102,69 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/75 backdrop-blur-sm animate-in fade-in">
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-800 bg-slate-900/80">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
+        <div className="p-4 border-b border-slate-800 flex items-center justify-between">
+          <div className="flex items-center gap-2 text-white font-bold text-sm">
+            <div className="p-1.5 rounded-lg bg-indigo-600/20 text-indigo-400">
               <Settings className="w-4 h-4" />
             </div>
-            <div>
-              <h3 className="text-sm font-bold text-white">Configurações & Backup</h3>
-              <p className="text-[11px] text-slate-400">Renda, backup de dados e preferências</p>
-            </div>
+            <span>Configurações do Aplicativo</span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Body */}
-        <div className="overflow-y-auto p-4 space-y-4 flex-1 text-xs sm:text-sm">
-          <form onSubmit={handleSave} className="space-y-3.5">
-            {/* Monthly Income */}
+        {/* Content Body */}
+        <div className="p-4 overflow-y-auto space-y-4 no-scrollbar text-xs">
+          {/* App Installation / Download Banner */}
+          <div className="p-3 rounded-xl bg-gradient-to-r from-indigo-950/70 to-emerald-950/70 border border-indigo-500/30 space-y-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-white font-bold">
+                <Smartphone className="w-4 h-4 text-emerald-400" />
+                <span>Aplicativo no Celular / Computador</span>
+              </div>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold">
+                {isInstalled ? 'Instalado' : 'Disponível'}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-300 leading-relaxed">
+              Instale o Contas em Dia diretamente na tela inicial do seu celular para abrir em tela cheia e ter acesso instantâneo.
+            </p>
+            <button
+              type="button"
+              onClick={() => setIsPWAInstallOpen(true)}
+              className="w-full py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-indigo-600/20 active:scale-95 transition-all"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{isInstalled ? 'Ver Detalhes do App' : 'Instalar / Baixar Aplicativo'}</span>
+            </button>
+          </div>
+
+          {/* Form Financial Settings */}
+          <form onSubmit={handleSave} className="space-y-3">
             <div>
               <label className="block text-slate-300 font-medium mb-1">
-                Renda Mensal Líquida (R$)
+                Renda Mensal Prevista (R$)
               </label>
               <div className="relative">
-                <span className="absolute left-3 top-2 text-slate-500 text-xs">R$</span>
+                <DollarSign className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
-                  type="number"
-                  step="50"
-                  required
+                  type="text"
                   value={income}
                   onChange={(e) => setIncome(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-8 pr-3 py-2 text-white focus:outline-none focus:border-indigo-500"
+                  placeholder="0,00"
+                  className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-9 pr-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
                 />
               </div>
-              <p className="text-[11px] text-slate-500 mt-1">
-                Usado para o cálculo automático do seu <b>Saldo Livre Previsto</b> do mês.
-              </p>
             </div>
 
-            {/* Quote Banner Interval */}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="block text-slate-300 font-medium mb-1">
                   Troca de Frases (segundos)
@@ -334,6 +354,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       <ChangePinModal
         isOpen={isChangePinOpen}
         onClose={() => setIsChangePinOpen(false)}
+      />
+
+      {/* PWA Install Modal */}
+      <PWAInstallModal
+        isOpen={isPWAInstallOpen}
+        onClose={() => setIsPWAInstallOpen(false)}
       />
     </div>
   );
