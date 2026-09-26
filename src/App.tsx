@@ -1049,8 +1049,8 @@ export default function App() {
       />
 
       {/* Top Navbar */}
-      <header className="sticky top-0 z-40 bg-slate-950/95 backdrop-blur-xl border-b border-slate-800/80 px-3 sm:px-5 py-2.5 sm:py-3 shadow-lg transition-all">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
+      <header className="sticky top-0 z-40 bg-slate-950/95 backdrop-blur-xl border-b border-slate-800/80 px-3 sm:px-6 pt-6 sm:pt-4 pb-3 sm:pb-3.5 shadow-lg transition-all">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2.5">
           {/* Logo & Brand */}
           <div className="flex items-center gap-2.5 min-w-0 shrink-0">
             <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-emerald-500 flex items-center justify-center text-white shadow-md shadow-indigo-600/25 shrink-0">
