@@ -110,6 +110,7 @@ export default function App() {
 
   const [currentMonthKey, setCurrentMonthKey] = useState<string>(initialMonthKey);
   const [activeTab, setActiveTab] = useState<ViewTab>('overview');
+  const [isShowingAllMonths, setIsShowingAllMonths] = useState<boolean>(false);
 
   // Firebase state
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -249,30 +250,44 @@ export default function App() {
           const remoteData = await fetchAllFirestoreData(user.uid);
           const cached = loadStoredData();
 
-          const hasRemoteData =
-            remoteData.expenses.length > 0 ||
-            remoteData.installmentGroups.length > 0 ||
-            remoteData.recurringTemplates.length > 0;
+          // Safely merge local and remote without losing any bills
+          const mergedExpensesMap = new Map<string, Expense>();
+          cached.expenses.forEach((e) => mergedExpensesMap.set(e.id, e));
+          remoteData.expenses.forEach((e) => mergedExpensesMap.set(e.id, e));
+          const mergedExpenses = Array.from(mergedExpensesMap.values());
 
-          const hasLocalData =
-            cached.expenses.length > 0 ||
-            cached.installmentGroups.length > 0 ||
-            cached.recurringTemplates.length > 0;
+          const mergedGroupsMap = new Map<string, InstallmentGroup>();
+          cached.installmentGroups.forEach((g) => mergedGroupsMap.set(g.id, g));
+          remoteData.installmentGroups.forEach((g) => mergedGroupsMap.set(g.id, g));
+          const mergedGroups = Array.from(mergedGroupsMap.values());
 
-          if (hasRemoteData) {
-            setExpenses(remoteData.expenses);
-            saveExpenses(remoteData.expenses);
-            setInstallmentGroups(remoteData.installmentGroups);
-            saveInstallments(remoteData.installmentGroups);
-            setRecurringTemplates(remoteData.recurringTemplates);
-            saveRecurring(remoteData.recurringTemplates);
-            if (remoteData.settings && remoteData.settings.monthlyIncome > 0) {
-              setSettings(remoteData.settings);
-              saveSettings(remoteData.settings);
-            }
-          } else if (hasLocalData) {
-            // First cloud upload of previously local-only data
-            await syncAllDataToFirestore(user.uid, cached);
+          const mergedRecMap = new Map<string, RecurringTemplate>();
+          cached.recurringTemplates.forEach((r) => mergedRecMap.set(r.id, r));
+          remoteData.recurringTemplates.forEach((r) => mergedRecMap.set(r.id, r));
+          const mergedRec = Array.from(mergedRecMap.values());
+
+          const activeSettings =
+            remoteData.settings && remoteData.settings.monthlyIncome > 0
+              ? remoteData.settings
+              : cached.settings;
+
+          setExpenses(mergedExpenses);
+          saveExpenses(mergedExpenses);
+          setInstallmentGroups(mergedGroups);
+          saveInstallments(mergedGroups);
+          setRecurringTemplates(mergedRec);
+          saveRecurring(mergedRec);
+          setSettings(activeSettings);
+          saveSettings(activeSettings);
+
+          // Upload any local data that wasn't on the cloud yet
+          if (mergedExpenses.length > remoteData.expenses.length || mergedGroups.length > remoteData.installmentGroups.length) {
+            await syncAllDataToFirestore(user.uid, {
+              expenses: mergedExpenses,
+              installmentGroups: mergedGroups,
+              recurringTemplates: mergedRec,
+              settings: activeSettings,
+            });
           }
 
           // Realtime listener
@@ -1257,6 +1272,14 @@ export default function App() {
           {activeTab === 'overview' && (
             <ExpenseList
               expenses={monthExpenses}
+              allExpenses={expenses}
+              currentMonthKey={currentMonthKey}
+              isShowingAllMonths={isShowingAllMonths}
+              onToggleShowingAllMonths={() => setIsShowingAllMonths(!isShowingAllMonths)}
+              onNavigateToMonth={(mKey) => {
+                setCurrentMonthKey(mKey);
+                setIsShowingAllMonths(false);
+              }}
               onToggleStatus={handleToggleStatus}
               onEdit={(exp) => {
                 setEditingExpense(exp);

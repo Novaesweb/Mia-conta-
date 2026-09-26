@@ -4,19 +4,17 @@ import {
   Clock,
   AlertTriangle,
   Search,
-  Filter,
   CheckCheck,
   Plus,
   Download,
   Trash2,
   Edit2,
-  Tag,
   CreditCard,
   Calendar,
   Layers,
   Repeat,
-  FileText,
   AlertCircle,
+  Globe,
 } from 'lucide-react';
 import { Expense, FilterStatus } from '../types';
 import {
@@ -29,6 +27,11 @@ import {
 
 interface ExpenseListProps {
   expenses: Expense[];
+  allExpenses?: Expense[];
+  currentMonthKey?: string;
+  isShowingAllMonths?: boolean;
+  onToggleShowingAllMonths?: () => void;
+  onNavigateToMonth?: (monthKey: string) => void;
   onToggleStatus: (id: string) => void;
   onEdit: (expense: Expense) => void;
   onDelete: (id: string) => void;
@@ -39,6 +42,11 @@ interface ExpenseListProps {
 
 export const ExpenseList: React.FC<ExpenseListProps> = ({
   expenses,
+  allExpenses = [],
+  currentMonthKey,
+  isShowingAllMonths = false,
+  onToggleShowingAllMonths,
+  onNavigateToMonth,
   onToggleStatus,
   onEdit,
   onDelete,
@@ -50,8 +58,15 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
   const [search, setSearch] = useState('');
   const [showPayAllConfirm, setShowPayAllConfirm] = useState(false);
 
+  // Determine active list to display
+  const displayExpenses = isShowingAllMonths && allExpenses.length > 0 ? allExpenses : expenses;
+
+  // Other months count
+  const otherMonthsExpenses = allExpenses.filter((e) => e.monthKey !== currentMonthKey);
+  const otherMonthsKeys = Array.from(new Set(otherMonthsExpenses.map((e) => e.monthKey))).sort();
+
   // Filter logic
-  const filtered = expenses.filter((exp) => {
+  const filtered = displayExpenses.filter((exp) => {
     // Search match
     if (search.trim()) {
       const q = search.toLowerCase();
@@ -81,13 +96,45 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
   };
 
   // Counts for tabs
-  const allCount = expenses.length;
-  const paidCount = expenses.filter((e) => e.status === 'paid').length;
-  const pendingCount = expenses.filter((e) => e.status === 'pending').length;
-  const overdueCount = expenses.filter((e) => isOverdue(e.dueDate, e.status)).length;
+  const allCount = displayExpenses.length;
+  const paidCount = displayExpenses.filter((e) => e.status === 'paid').length;
+  const pendingCount = displayExpenses.filter((e) => e.status === 'pending').length;
+  const overdueCount = displayExpenses.filter((e) => isOverdue(e.dueDate, e.status)).length;
 
   return (
     <div className="space-y-2.5">
+      {/* Banner if user has expenses in other months and is looking at an empty or filtered month */}
+      {!isShowingAllMonths && otherMonthsExpenses.length > 0 && expenses.length === 0 && (
+        <div className="p-3 rounded-xl bg-indigo-950/60 border border-indigo-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+          <div className="text-indigo-200">
+            <span className="font-bold text-white">
+              ℹ️ Você possui {otherMonthsExpenses.length} conta{otherMonthsExpenses.length > 1 ? 's' : ''} cadastrada{otherMonthsExpenses.length > 1 ? 's' : ''} em outro{otherMonthsExpenses.length > 1 ? 's' : ''} mês(es):
+            </span>
+            <div className="flex flex-wrap gap-1.5 mt-1">
+              {otherMonthsKeys.map((mk) => (
+                <button
+                  key={mk}
+                  type="button"
+                  onClick={() => onNavigateToMonth?.(mk)}
+                  className="px-2 py-0.5 rounded bg-indigo-800/60 hover:bg-indigo-700 text-indigo-100 font-bold border border-indigo-500/40 text-[11px] transition-all"
+                >
+                  Ir para {mk}
+                </button>
+              ))}
+            </div>
+          </div>
+          {onToggleShowingAllMonths && (
+            <button
+              type="button"
+              onClick={onToggleShowingAllMonths}
+              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs whitespace-nowrap active:scale-95 shadow-md"
+            >
+              Ver Todas as Contas
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Action Bar & Controls */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 p-2 sm:p-2.5 rounded-xl shadow-sm">
         {/* Left: Filter Buttons */}
@@ -144,6 +191,23 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
             <AlertTriangle className="w-3 h-3 text-rose-400" />
             <span>Vencidas ({overdueCount})</span>
           </button>
+
+          {/* Toggle All Months vs Selected Month */}
+          {onToggleShowingAllMonths && allExpenses.length > 0 && (
+            <button
+              type="button"
+              onClick={onToggleShowingAllMonths}
+              className={`px-2 py-1 rounded-lg transition-all flex items-center gap-1 border ${
+                isShowingAllMonths
+                  ? 'bg-emerald-600/20 border-emerald-500/40 text-emerald-300'
+                  : 'bg-slate-800/60 border-slate-700/60 text-slate-400 hover:text-white'
+              }`}
+              title="Exibir contas de todos os meses ou apenas do mês atual"
+            >
+              <Globe className="w-3 h-3" />
+              <span>{isShowingAllMonths ? 'Todos os Meses' : 'Este Mês'}</span>
+            </button>
+          )}
         </div>
 
         {/* Right: Search & Actions */}
@@ -221,119 +285,123 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
               <button
                 type="button"
                 onClick={handleConfirmPayAll}
-                className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-md"
+                className="px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-500 shadow-md"
               >
-                Sim, marcar como pagas
+                Confirmar Quitação
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Expenses Table / Cards */}
+      {/* Expenses Table or Cards */}
       {filtered.length === 0 ? (
-        <div className="p-8 rounded-2xl bg-slate-900/60 border border-slate-800/80 text-center space-y-3">
-          <div className="w-10 h-10 rounded-full bg-slate-800 text-slate-500 flex items-center justify-center mx-auto">
-            <FileText className="w-5 h-5" />
+        <div className="bg-slate-900/60 border border-slate-800/80 rounded-xl p-8 sm:p-12 text-center flex flex-col items-center justify-center space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-400">
+            <AlertCircle className="w-6 h-6" />
           </div>
           <div>
-            <h4 className="text-sm font-semibold text-slate-300">Nenhuma despesa encontrada</h4>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {search ? 'Tente mudar o termo da busca' : 'Nenhuma conta cadastrada para este filtro ou mês.'}
+            <h3 className="text-sm sm:text-base font-bold text-white">
+              Nenhuma conta encontrada
+            </h3>
+            <p className="text-xs text-slate-400 max-w-sm mt-1">
+              {search
+                ? `Nenhum resultado para "${search}". Tente outro termo.`
+                : filter !== 'all'
+                ? `Não há contas com o filtro selecionado (${filter}).`
+                : 'Você ainda não cadastrou despesas para este mês.'}
             </p>
           </div>
-          {!search && (
-            <button
-              type="button"
-              onClick={onOpenNewModal}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Cadastrar primeira conta</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={onOpenNewModal}
+            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-md active:scale-95 transition-all"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Cadastrar Primeira Conta</span>
+          </button>
         </div>
       ) : (
-        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
-          {/* Desktop Table Header */}
-          <div className="hidden md:grid md:grid-cols-12 gap-3 px-4 py-2.5 bg-slate-950/60 border-b border-slate-800 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+        <div className="bg-slate-900/80 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
+          {/* List header (desktop) */}
+          <div className="hidden md:grid md:grid-cols-12 gap-2 px-3 py-2 bg-slate-950/60 border-b border-slate-800 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
             <div className="col-span-1 text-center">Status</div>
             <div className="col-span-4">Descrição</div>
             <div className="col-span-2">Categoria</div>
             <div className="col-span-2">Vencimento</div>
-            <div className="col-span-2 text-right">Valor</div>
+            <div className="col-span-2 text-right">Valor (R$)</div>
             <div className="col-span-1 text-right">Ações</div>
           </div>
 
           {/* List items */}
-          <div className="divide-y divide-slate-800/70">
+          <div className="divide-y divide-slate-800/60">
             {filtered.map((exp) => {
+              const isPaid = exp.status === 'paid';
               const overdue = isOverdue(exp.dueDate, exp.status);
               const dueToday = isDueToday(exp.dueDate);
               const catColor = CATEGORY_COLORS[exp.category] || CATEGORY_COLORS['Outros'];
-              const isPaid = exp.status === 'paid';
 
               return (
                 <div
                   key={exp.id}
-                  className={`p-3 md:px-4 md:py-2.5 transition-colors flex flex-col md:grid md:grid-cols-12 md:items-center gap-2 md:gap-3 hover:bg-slate-800/40 ${
-                    isPaid ? 'opacity-85' : overdue ? 'bg-rose-950/10' : ''
+                  className={`p-2.5 sm:px-3 sm:py-2.5 flex flex-col md:grid md:grid-cols-12 gap-2 md:items-center transition-colors ${
+                    isPaid
+                      ? 'bg-slate-900/30 hover:bg-slate-900/60'
+                      : overdue
+                      ? 'bg-rose-950/10 hover:bg-rose-950/20'
+                      : 'hover:bg-slate-800/40'
                   }`}
                 >
-                  {/* Status toggle check button */}
-                  <div className="flex items-center justify-between md:col-span-1 md:justify-center">
+                  {/* Status Toggle & Checkbox */}
+                  <div className="flex items-center justify-between md:justify-center md:col-span-1">
                     <button
                       type="button"
                       onClick={() => onToggleStatus(exp.id)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all active:scale-90 ${
+                      className={`p-1 rounded-lg transition-transform active:scale-90 flex items-center gap-1.5 text-xs font-semibold ${
                         isPaid
-                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30'
+                          ? 'text-emerald-400 hover:text-emerald-300'
                           : overdue
-                          ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30 hover:bg-rose-500/30 animate-pulse'
-                          : 'bg-amber-500/10 text-amber-300 border border-amber-500/30 hover:bg-amber-500/20'
+                          ? 'text-rose-400 hover:text-rose-300'
+                          : 'text-amber-400 hover:text-amber-300'
                       }`}
-                      title={isPaid ? 'Marcar como pendente' : 'Marcar como pago'}
+                      title={isPaid ? 'Marcar como Pendente' : 'Marcar como Pago'}
                     >
                       {isPaid ? (
-                        <>
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                          <span className="md:hidden">Pago</span>
-                        </>
-                      ) : overdue ? (
-                        <>
-                          <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
-                          <span className="md:hidden">Vencido</span>
-                        </>
+                        <CheckCircle2 className="w-5 h-5 fill-emerald-500/20 text-emerald-400" />
                       ) : (
-                        <>
-                          <Clock className="w-3.5 h-3.5 text-amber-400" />
-                          <span className="md:hidden">Pagar</span>
-                        </>
+                        <div className="w-5 h-5 rounded-full border-2 border-slate-600 hover:border-amber-400 flex items-center justify-center" />
                       )}
+                      <span className="md:hidden">
+                        {isPaid ? 'Pago' : overdue ? 'Atrasado' : 'Pendente'}
+                      </span>
                     </button>
 
-                    {/* Mobile Value Display */}
-                    <div className="text-right md:hidden">
-                      <span className={`text-sm font-bold ${isPaid ? 'text-emerald-400' : 'text-white'}`}>
+                    {/* Mobile Amount */}
+                    <div className="md:hidden text-right">
+                      <span
+                        className={`text-sm font-bold ${
+                          isPaid ? 'text-emerald-400 line-through opacity-80' : 'text-white'
+                        }`}
+                      >
                         {formatBRL(exp.amount)}
                       </span>
                     </div>
                   </div>
 
-                  {/* Description & Type Badge */}
+                  {/* Description & Metadata */}
                   <div className="md:col-span-4 min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span
-                        className={`text-xs sm:text-sm font-semibold truncate ${
-                          isPaid ? 'line-through text-slate-400' : 'text-white'
+                        className={`font-semibold text-xs sm:text-sm truncate ${
+                          isPaid ? 'text-slate-400 line-through' : 'text-slate-100'
                         }`}
                       >
                         {exp.description}
                       </span>
 
-                      {/* Badges for installment or recurring */}
+                      {/* Type Badge */}
                       {exp.type === 'installment' && exp.installmentDetails && (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px] font-bold">
                           <Layers className="w-2.5 h-2.5" />
                           <span>
                             {exp.installmentDetails.installmentNumber}/
@@ -343,9 +411,16 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                       )}
 
                       {exp.type === 'recurring' && (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">
                           <Repeat className="w-2.5 h-2.5" />
                           <span>Fixa</span>
+                        </span>
+                      )}
+
+                      {/* Month badge if displaying all months */}
+                      {isShowingAllMonths && (
+                        <span className="px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 text-[10px] border border-slate-700">
+                          {exp.monthKey}
                         </span>
                       )}
                     </div>

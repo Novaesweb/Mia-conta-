@@ -1,20 +1,49 @@
 import { Expense, InstallmentGroup, RecurringTemplate, UserFinancialSettings } from '../types';
-import { formatBRL, formatISODateToBR } from './constants';
+import { formatISODateToBR } from './constants';
 
 const EXPENSES_KEY = 'contas_em_dia_expenses_v3';
 const INSTALLMENTS_KEY = 'contas_em_dia_installments_v3';
 const RECURRING_KEY = 'contas_em_dia_recurring_v3';
 const SETTINGS_KEY = 'contas_em_dia_settings_v3';
-const DEMO_CLEARED_FLAG = 'contas_em_dia_demo_cleared_flag_v3';
 
 export const DEFAULT_SETTINGS: UserFinancialSettings = {
-  monthlyIncome: 0, // Renda mensal líquida inicial vazia
+  monthlyIncome: 0,
   currency: 'BRL',
   phraseIntervalSeconds: 60,
   showMotivationalBanner: true,
 };
 
-// Local storage accessors without ANY mock or demo data
+// Safe storage keys to search for recovering past data
+const KNOWN_EXPENSES_KEYS = [
+  'contas_em_dia_expenses_v3',
+  'contas_em_dia_expenses_v2',
+  'contas_em_dia_expenses_v1',
+  'contas_em_dia_expenses',
+  'expenses',
+  'contas_expenses',
+  'financial_expenses',
+  'contas_em_dia_data',
+];
+
+const KNOWN_INSTALLMENT_KEYS = [
+  'contas_em_dia_installments_v3',
+  'contas_em_dia_installments_v2',
+  'contas_em_dia_installments_v1',
+  'contas_em_dia_installments',
+  'installmentGroups',
+  'installments',
+];
+
+const KNOWN_RECURRING_KEYS = [
+  'contas_em_dia_recurring_v3',
+  'contas_em_dia_recurring_v2',
+  'contas_em_dia_recurring_v1',
+  'contas_em_dia_recurring',
+  'recurringTemplates',
+  'recurring',
+];
+
+// Deep recovery and aggregation of all stored user data
 export function loadStoredData(): {
   expenses: Expense[];
   installmentGroups: InstallmentGroup[];
@@ -22,34 +51,114 @@ export function loadStoredData(): {
   settings: UserFinancialSettings;
 } {
   try {
-    // One-time cleanup of old v2 demo keys if present
-    if (!localStorage.getItem(DEMO_CLEARED_FLAG)) {
-      localStorage.removeItem('contas_em_dia_expenses_v2');
-      localStorage.removeItem('contas_em_dia_installments_v2');
-      localStorage.removeItem('contas_em_dia_recurring_v2');
-      localStorage.setItem(DEMO_CLEARED_FLAG, 'true');
+    const expenseMap = new Map<string, Expense>();
+    const installmentMap = new Map<string, InstallmentGroup>();
+    const recurringMap = new Map<string, RecurringTemplate>();
+    let loadedSettings: UserFinancialSettings = { ...DEFAULT_SETTINGS };
+
+    // 1. Recover expenses from all known keys
+    for (const key of KNOWN_EXPENSES_KEYS) {
+      const raw = localStorage.getItem(key);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.expenses) ? parsed.expenses : [];
+          for (const item of list) {
+            if (item && (item.description || item.amount !== undefined)) {
+              const id = item.id || `exp-recov-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+              const monthKey = item.monthKey || (item.dueDate ? item.dueDate.substring(0, 7) : new Date().toISOString().substring(0, 7));
+              
+              if (!expenseMap.has(id)) {
+                expenseMap.set(id, {
+                  ...item,
+                  id,
+                  monthKey,
+                  amount: typeof item.amount === 'number' ? item.amount : parseFloat(item.amount) || 0,
+                  status: item.status === 'paid' ? 'paid' : 'pending',
+                });
+              }
+            }
+          }
+        } catch {
+          // ignore corrupted key
+        }
+      }
     }
 
-    const rawExpenses = localStorage.getItem(EXPENSES_KEY);
-    const rawInstallments = localStorage.getItem(INSTALLMENTS_KEY);
-    const rawRecurring = localStorage.getItem(RECURRING_KEY);
-    const rawSettings = localStorage.getItem(SETTINGS_KEY);
+    // 2. Recover installment groups from all known keys
+    for (const key of KNOWN_INSTALLMENT_KEYS) {
+      const raw = localStorage.getItem(key);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.installmentGroups) ? parsed.installmentGroups : [];
+          for (const item of list) {
+            if (item && (item.title || item.totalAmount !== undefined)) {
+              const id = item.id || `inst-recov-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+              if (!installmentMap.has(id)) {
+                installmentMap.set(id, {
+                  ...item,
+                  id,
+                });
+              }
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
 
-    let parsedExpenses: Expense[] = rawExpenses ? JSON.parse(rawExpenses) : [];
-    let parsedInstallments: InstallmentGroup[] = rawInstallments ? JSON.parse(rawInstallments) : [];
-    let parsedRecurring: RecurringTemplate[] = rawRecurring ? JSON.parse(rawRecurring) : [];
-    let parsedSettings: UserFinancialSettings = rawSettings ? { ...DEFAULT_SETTINGS, ...JSON.parse(rawSettings) } : DEFAULT_SETTINGS;
+    // 3. Recover recurring templates from all known keys
+    for (const key of KNOWN_RECURRING_KEYS) {
+      const raw = localStorage.getItem(key);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.recurringTemplates) ? parsed.recurringTemplates : [];
+          for (const item of list) {
+            if (item && (item.title || item.amount !== undefined)) {
+              const id = item.id || `rec-recov-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+              if (!recurringMap.has(id)) {
+                recurringMap.set(id, {
+                  ...item,
+                  id,
+                });
+              }
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
 
-    // Filter out any leftover demo IDs if someone had them
-    parsedExpenses = parsedExpenses.filter(e => !e.id.includes('dell') && !e.id.includes('reforma') && !e.id.includes('aluguel-curr'));
-    parsedInstallments = parsedInstallments.filter(g => !g.id.includes('dell') && !g.id.includes('reforma'));
-    parsedRecurring = parsedRecurring.filter(r => !r.id.includes('aluguel') && !r.id.includes('internet') && !r.id.includes('condominio'));
+    // 4. Recover settings
+    const rawSettings = localStorage.getItem(SETTINGS_KEY) || localStorage.getItem('contas_em_dia_settings_v2');
+    if (rawSettings) {
+      try {
+        const parsed = JSON.parse(rawSettings);
+        loadedSettings = { ...DEFAULT_SETTINGS, ...parsed };
+      } catch {
+        // ignore
+      }
+    }
+
+    const expenses = Array.from(expenseMap.values());
+    const installmentGroups = Array.from(installmentMap.values());
+    const recurringTemplates = Array.from(recurringMap.values());
+
+    // Consolidate back to primary v3 keys
+    if (expenses.length > 0) saveExpenses(expenses);
+    if (installmentGroups.length > 0) saveInstallments(installmentGroups);
+    if (recurringTemplates.length > 0) saveRecurring(recurringTemplates);
+    saveSettings(loadedSettings);
 
     return {
-      expenses: parsedExpenses,
-      installmentGroups: parsedInstallments,
-      recurringTemplates: parsedRecurring,
-      settings: parsedSettings,
+      expenses,
+      installmentGroups,
+      recurringTemplates,
+      settings: loadedSettings,
     };
   } catch (err) {
     console.error('Error loading stored data:', err);
@@ -99,7 +208,6 @@ export function addMonthsToDate(dateStr: string, monthsToAdd: number): string {
   const [year, month, day] = dateStr.split('-').map(Number);
   const targetDate = new Date(year, month - 1 + monthsToAdd, 1);
   
-  // Find maximum days in target month
   const targetYear = targetDate.getFullYear();
   const targetMonth = targetDate.getMonth();
   const daysInTargetMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
@@ -203,7 +311,6 @@ export function ensureRecurringForMonth(
   for (const template of templates) {
     if (!template.active) continue;
 
-    // Check if this template already has an expense in this month
     const alreadyExists = currentMonthExpenses.some(
       (e) => e.type === 'recurring' && e.recurringDetails?.recurringTemplateId === template.id
     );
@@ -334,12 +441,12 @@ export function importBackupJSON(jsonContent: string): {
   }
 }
 
-// Clear all data (reset completely empty)
+// Clear all data
 export function clearAllLocalData() {
-  saveExpenses([]);
-  saveInstallments([]);
-  saveRecurring([]);
-  saveSettings(DEFAULT_SETTINGS);
+  for (const key of KNOWN_EXPENSES_KEYS) localStorage.removeItem(key);
+  for (const key of KNOWN_INSTALLMENT_KEYS) localStorage.removeItem(key);
+  for (const key of KNOWN_RECURRING_KEYS) localStorage.removeItem(key);
+  localStorage.removeItem(SETTINGS_KEY);
   return {
     expenses: [],
     installmentGroups: [],
