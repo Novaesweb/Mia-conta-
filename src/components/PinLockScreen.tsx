@@ -292,41 +292,41 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col items-center justify-center p-3 sm:p-4 selection:bg-transparent overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col items-center justify-start sm:justify-center p-3 sm:p-4 selection:bg-transparent overflow-y-auto">
       {/* Background glow effects */}
       <div className="fixed top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none" />
       <div className="fixed bottom-1/4 left-1/2 -translate-x-1/2 translate-y-1/2 w-80 h-80 bg-emerald-600/10 rounded-full blur-3xl pointer-events-none" />
 
-      {/* Top Bar with Cloud status, Sync & PWA Download buttons on Login Screen */}
-      <div className="absolute top-3 left-3 sm:top-4 sm:left-4 z-10">
-        <div className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-slate-900/90 border border-slate-800 text-[11px] font-medium text-slate-300 shadow-sm">
+      {/* Top Bar with Cloud status, Sync & PWA Download buttons on Login Screen (Safe Area Aware) */}
+      <div className="w-full max-w-sm flex items-center justify-between gap-2 px-1 pt-2 sm:pt-4 mb-2 z-10">
+        <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 text-[11px] font-medium text-slate-300 shadow-sm">
           <span className={`w-2 h-2 rounded-full ${isCloudConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
-          <span className="hidden xs:inline">{isCloudConnected ? 'Nuvem Conectada' : 'Offline'}</span>
+          <span>{isCloudConnected ? 'Nuvem Conectada' : 'Offline'}</span>
         </div>
-      </div>
 
-      <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={() => setIsSyncModalOpen(true)}
-          className="px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-indigo-500/40 text-indigo-300 text-xs font-bold flex items-center gap-1.5 shadow-md active:scale-95 transition-all"
-          title="Buscar e baixar atualizações do servidor"
-        >
-          <RefreshCw className="w-3.5 h-3.5 text-indigo-400" />
-          <span>Atualizar</span>
-        </button>
-
-        {!isInstalled && (
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={handleInstallClick}
-            className="px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/40 text-emerald-400 text-xs font-bold flex items-center gap-1.5 shadow-md active:scale-95 transition-all"
-            title="Instalar ou Baixar o Aplicativo no Celular"
+            onClick={() => setIsSyncModalOpen(true)}
+            className="px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-indigo-500/40 text-indigo-300 text-xs font-bold flex items-center gap-1.5 shadow-md active:scale-95 transition-all"
+            title="Buscar e baixar atualizações do servidor"
           >
-            <Download className="w-3.5 h-3.5" />
-            <span className="hidden xs:inline">Baixar App</span>
+            <RefreshCw className="w-3.5 h-3.5 text-indigo-400" />
+            <span>Atualizar</span>
           </button>
-        )}
+
+          {!isInstalled && (
+            <button
+              type="button"
+              onClick={handleInstallClick}
+              className="px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/40 text-emerald-400 text-xs font-bold flex items-center gap-1.5 shadow-md active:scale-95 transition-all"
+              title="Instalar ou Baixar o Aplicativo no Celular"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="hidden xs:inline">Baixar App</span>
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="relative w-full max-w-sm flex flex-col items-center text-center my-auto py-2">
