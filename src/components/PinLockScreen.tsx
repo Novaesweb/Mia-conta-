@@ -56,8 +56,8 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
     return () => unsubscribe();
   }, []);
 
-  // Handle Syncing directly from Lock Screen
-  const handlePerformSyncLockScreen = async () => {
+  // Handle Syncing directly from Lock Screen (memoized)
+  const handlePerformSyncLockScreen = useCallback(async () => {
     try {
       await fetchAllAccountRequests();
       setIsCloudConnected(true);
@@ -72,7 +72,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
         message: 'Falha ao conectar ao servidor. Verifique sua rede.',
       };
     }
-  };
+  }, []);
 
   // 6-digit PIN state (Keypad)
   const [pin, setPin] = useState<string>('');
@@ -292,44 +292,12 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col items-center justify-start sm:justify-center p-3 sm:p-4 selection:bg-transparent overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col items-center justify-center p-3 sm:p-4 selection:bg-transparent overflow-y-auto">
       {/* Background glow effects */}
       <div className="fixed top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none" />
       <div className="fixed bottom-1/4 left-1/2 -translate-x-1/2 translate-y-1/2 w-80 h-80 bg-emerald-600/10 rounded-full blur-3xl pointer-events-none" />
 
-      {/* Top Bar with Cloud status, Sync & PWA Download buttons on Login Screen (Safe Area & Notch Aware) */}
-      <div className="w-full max-w-sm flex items-center justify-between gap-2 px-2 pt-6 sm:pt-8 pb-3 mb-2 z-10">
-        <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900/95 border border-slate-800 text-[11px] font-medium text-slate-300 shadow-sm">
-          <span className={`w-2 h-2 rounded-full ${isCloudConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
-          <span>{isCloudConnected ? 'Nuvem Conectada' : 'Offline'}</span>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setIsSyncModalOpen(true)}
-            className="px-2.5 py-1.5 rounded-xl bg-slate-900/95 hover:bg-slate-800 border border-slate-800 hover:border-indigo-500/40 text-indigo-300 text-xs font-bold flex items-center gap-1.5 shadow-md active:scale-95 transition-all"
-            title="Buscar e baixar atualizações do servidor"
-          >
-            <RefreshCw className="w-3.5 h-3.5 text-indigo-400" />
-            <span>Atualizar</span>
-          </button>
-
-          {!isInstalled && (
-            <button
-              type="button"
-              onClick={handleInstallClick}
-              className="px-3 py-1.5 rounded-xl bg-slate-900/95 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/40 text-emerald-400 text-xs font-bold flex items-center gap-1.5 shadow-md active:scale-95 transition-all"
-              title="Instalar ou Baixar o Aplicativo no Celular"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span className="hidden xs:inline">Baixar App</span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div className="relative w-full max-w-sm flex flex-col items-center text-center my-auto py-2">
+      <div className="relative w-full max-w-sm flex flex-col items-center text-center my-auto py-4">
         {/* Brand Icon */}
         <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-600 to-emerald-500 p-0.5 shadow-xl shadow-indigo-600/20 mb-2 animate-in zoom-in-90 duration-300">
           <div className="w-full h-full bg-slate-950 rounded-[14px] flex items-center justify-center">
@@ -344,11 +312,41 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
         <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white mb-0.5">
           Contas em Dia
         </h1>
-        <p className="text-xs text-slate-400 mb-3.5">
+        <p className="text-xs text-slate-400 mb-3">
           {viewMode === 'pin'
             ? 'Digite seu código de 6 dígitos para acessar'
             : 'Criar cadastro com código de 6 dígitos'}
         </p>
+
+        {/* Status da Nuvem, Botão de Atualizar & Baixar App (Posicionados mais para baixo no card) */}
+        <div className="flex flex-wrap items-center justify-center gap-2 mb-4 w-full px-2">
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-[11px] font-medium text-slate-300 shadow-sm">
+            <span className={`w-2 h-2 rounded-full ${isCloudConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
+            <span>{isCloudConnected ? 'Nuvem Conectada' : 'Offline'}</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setIsSyncModalOpen(true)}
+            className="px-3 py-1 rounded-full bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/35 text-indigo-300 hover:text-white text-[11px] font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
+            title="Buscar e baixar atualizações do servidor"
+          >
+            <RefreshCw className="w-3 h-3 text-indigo-400" />
+            <span>Atualizar</span>
+          </button>
+
+          {!isInstalled && (
+            <button
+              type="button"
+              onClick={handleInstallClick}
+              className="px-3 py-1 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
+              title="Instalar ou Baixar o Aplicativo no Celular"
+            >
+              <Download className="w-3 h-3 text-emerald-400" />
+              <span>Baixar App</span>
+            </button>
+          )}
+        </div>
 
         {/* ============================================================== */}
         {/* VIEW 1: TECLADO DE 6 DÍGITOS EXCLUSIVO (Acesso Principal)      */}
