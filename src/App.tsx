@@ -1049,42 +1049,42 @@ export default function App() {
       />
 
       {/* Top Navbar */}
-      <header className="sticky top-0 z-40 bg-slate-950/85 backdrop-blur-xl border-b border-slate-800/80 px-2.5 sm:px-5 py-1.5">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2.5">
+      <header className="sticky top-0 z-40 bg-slate-950/90 backdrop-blur-xl border-b border-slate-800/80 px-2.5 sm:px-5 py-2">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
           {/* Logo & Brand */}
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-gradient-to-tr from-indigo-600 via-indigo-500 to-emerald-500 flex items-center justify-center text-white shadow-md shadow-indigo-600/20 shrink-0">
-              <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          <div className="flex items-center gap-2 min-w-0 shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-emerald-500 flex items-center justify-center text-white shadow-md shadow-indigo-600/25 shrink-0">
+              <Wallet className="w-4 h-4" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="text-xs sm:text-sm font-extrabold tracking-tight text-white">
+                <span className="text-sm sm:text-base font-extrabold tracking-tight text-white truncate">
                   Contas em Dia
                 </span>
-                <span className="hidden xs:inline-block px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <span className="hidden md:inline-block px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                   Gestão Pessoal
                 </span>
               </div>
-              <p className="text-[10px] text-slate-400 hidden sm:block">
+              <p className="text-[10px] text-slate-400 hidden lg:block truncate">
                 Contas do mês • Compras parceladas • Despesas fixas
               </p>
             </div>
           </div>
 
           {/* User Quick Actions */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             {/* Logged in User chip */}
             {currentAuthUser && (
-              <div className="hidden md:flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-slate-300">
+              <div className="hidden lg:flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-slate-300">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                 <span className="text-slate-400 text-[10px]">Usuário:</span>
-                <span className="font-bold text-white max-w-[120px] truncate">{currentAuthUser.name}</span>
+                <span className="font-bold text-white max-w-[100px] truncate">{currentAuthUser.name}</span>
               </div>
             )}
 
             {/* Live Firebase Cloud indicator */}
             <div
-              className={`hidden sm:flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors ${
+              className={`hidden md:flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors ${
                 isFirebaseConnected
                   ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
                   : 'bg-slate-900 border-slate-800 text-slate-400'
@@ -1096,14 +1096,14 @@ export default function App() {
               }
             >
               <CloudCheck className={`w-3.5 h-3.5 ${isFirebaseConnected ? 'text-emerald-400' : 'text-slate-500'}`} />
-              <span>{isFirebaseConnected ? 'Firebase Ativo' : 'Conectando...'}</span>
+              <span className="hidden lg:inline">{isFirebaseConnected ? 'Firebase Ativo' : 'Conectando...'}</span>
             </div>
 
             {/* Botão Atualizar com Porcentagem e Sincronização */}
             <button
               type="button"
               onClick={() => setIsSyncModalOpen(true)}
-              className="px-2.5 py-1 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 text-indigo-300 hover:text-white border border-indigo-500/40 text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm active:scale-95"
+              className="px-2 sm:px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 text-indigo-300 hover:text-white border border-indigo-500/40 text-xs font-bold flex items-center gap-1 sm:gap-1.5 transition-all shadow-sm active:scale-95"
               title="Buscar e baixar atualizações do Firebase em tempo real"
             >
               <RefreshCw className="w-3.5 h-3.5 text-indigo-400" />
@@ -1114,7 +1114,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setIsRemindersModalOpen(true)}
-              className={`relative px-2 py-1 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm active:scale-95 ${
+              className={`relative p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm active:scale-95 ${
                 remindersData.dueIn3Days.length > 0
                   ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25 animate-pulse'
                   : remindersData.totalUpcomingCount > 0
@@ -1124,7 +1124,7 @@ export default function App() {
               title="Lembretes de Vencimento (Contas em 3 dias)"
             >
               <Bell className="w-3.5 h-3.5 text-amber-400" />
-              <span className="hidden sm:inline">Lembretes</span>
+              <span className="hidden md:inline">Lembretes</span>
               {remindersData.totalUpcomingCount > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-amber-500 text-slate-950">
                   {remindersData.totalUpcomingCount}
@@ -1137,11 +1137,11 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setIsPWAInstallModalOpen(true)}
-                className="hidden sm:flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20 text-xs font-semibold transition-all active:scale-95 shadow-sm"
+                className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20 text-xs font-semibold transition-all active:scale-95 shadow-sm"
                 title="Instalar ou Baixar o Aplicativo no Celular"
               >
                 <Download className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Baixar App</span>
+                <span className="hidden md:inline">Baixar App</span>
               </button>
             )}
 
@@ -1150,7 +1150,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setIsApprovalPanelOpen(true)}
-                className={`relative px-2 py-1 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm active:scale-95 ${
+                className={`relative p-1.5 sm:px-2 sm:py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm active:scale-95 ${
                   pendingRequestsCount > 0
                     ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25 animate-pulse'
                     : 'bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white'
@@ -1158,7 +1158,7 @@ export default function App() {
                 title="Painel de Aprovações de Novos Cadastros"
               >
                 <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
-                <span className="hidden xs:inline">Aprovações</span>
+                <span className="hidden md:inline">Aprovações</span>
                 {pendingRequestsCount > 0 && (
                   <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-amber-500 text-slate-950">
                     {pendingRequestsCount}
@@ -1167,17 +1167,6 @@ export default function App() {
               </button>
             )}
 
-            {/* Lock App Button */}
-            <button
-              type="button"
-              onClick={handleLockApp}
-              className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 hover:border-slate-700 text-xs font-semibold flex items-center gap-1 transition-colors shadow-sm active:scale-95"
-              title="Bloquear aplicativo"
-            >
-              <Lock className="w-3.5 h-3.5 text-indigo-400" />
-              <span className="hidden xs:inline">Bloquear</span>
-            </button>
-
             {/* Nova Conta Button */}
             <button
               type="button"
@@ -1185,17 +1174,28 @@ export default function App() {
                 setEditingExpense(null);
                 setIsExpenseModalOpen(true);
               }}
-              className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs flex items-center gap-1 shadow-md shadow-indigo-600/20 active:scale-95 transition-all"
+              className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs flex items-center gap-1 shadow-md shadow-indigo-600/25 active:scale-95 transition-all"
             >
               <Plus className="w-3.5 h-3.5" />
               <span className="hidden xs:inline">Nova Conta</span>
+            </button>
+
+            {/* Lock App Button */}
+            <button
+              type="button"
+              onClick={handleLockApp}
+              className="p-1.5 sm:px-2 sm:py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 hover:border-slate-700 text-xs font-semibold flex items-center gap-1 transition-colors shadow-sm active:scale-95"
+              title="Bloquear aplicativo"
+            >
+              <Lock className="w-3.5 h-3.5 text-indigo-400" />
+              <span className="hidden lg:inline">Bloquear</span>
             </button>
 
             {/* Settings Button */}
             <button
               type="button"
               onClick={() => setIsSettingsModalOpen(true)}
-              className="p-1 rounded-lg bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-400 hover:text-white transition-colors"
+              className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-400 hover:text-white transition-colors"
               title="Configurações e Backup"
             >
               <SettingsIcon className="w-3.5 h-3.5" />
