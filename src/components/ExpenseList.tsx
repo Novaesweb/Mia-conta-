@@ -87,15 +87,15 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
   const overdueCount = expenses.filter((e) => isOverdue(e.dueDate, e.status)).length;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {/* Action Bar & Controls */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 bg-slate-900/90 border border-slate-800 p-2.5 sm:p-3 rounded-2xl shadow-sm">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 p-2 sm:p-2.5 rounded-xl shadow-sm">
         {/* Left: Filter Buttons */}
-        <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium">
+        <div className="flex flex-wrap items-center gap-1 text-xs font-medium">
           <button
             type="button"
             onClick={() => setFilter('all')}
-            className={`px-2.5 py-1.5 rounded-lg transition-all ${
+            className={`px-2 py-1 rounded-lg transition-all ${
               filter === 'all'
                 ? 'bg-indigo-600 text-white shadow-sm'
                 : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
@@ -107,7 +107,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
           <button
             type="button"
             onClick={() => setFilter('pending')}
-            className={`px-2.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
+            className={`px-2 py-1 rounded-lg transition-all flex items-center gap-1 ${
               filter === 'pending'
                 ? 'bg-amber-600 text-white shadow-sm'
                 : 'bg-slate-800 text-amber-300/80 hover:bg-slate-700'
@@ -120,7 +120,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
           <button
             type="button"
             onClick={() => setFilter('paid')}
-            className={`px-2.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
+            className={`px-2 py-1 rounded-lg transition-all flex items-center gap-1 ${
               filter === 'paid'
                 ? 'bg-emerald-600 text-white shadow-sm'
                 : 'bg-slate-800 text-emerald-300/80 hover:bg-slate-700'
@@ -133,7 +133,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
           <button
             type="button"
             onClick={() => setFilter('overdue')}
-            className={`px-2.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
+            className={`px-2 py-1 rounded-lg transition-all flex items-center gap-1 ${
               filter === 'overdue'
                 ? 'bg-rose-600 text-white shadow-sm'
                 : overdueCount > 0
@@ -147,16 +147,16 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
         </div>
 
         {/* Right: Search & Actions */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {/* Search box */}
-          <div className="relative flex-1 sm:w-48 md:w-56">
+          <div className="relative flex-1 sm:w-44 md:w-52">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
             <input
               type="text"
               placeholder="Buscar conta..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-slate-800/90 border border-slate-700/80 rounded-lg pl-8 pr-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
+              className="w-full bg-slate-800/90 border border-slate-700/80 rounded-lg pl-8 pr-2.5 py-1 text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
             />
           </div>
 
@@ -165,11 +165,11 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
             <button
               type="button"
               onClick={() => setShowPayAllConfirm(true)}
-              className="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 shadow-sm"
+              className="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold flex items-center gap-1 transition-all active:scale-95 shadow-sm"
               title="Quitar todas as contas pendentes da lista visível"
             >
               <CheckCheck className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Pagar Todas ({pendingVisible.length})</span>
+              <span>Pagar ({pendingVisible.length})</span>
             </button>
           )}
 
@@ -177,7 +177,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
           <button
             type="button"
             onClick={onExportCSV}
-            className="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/80 text-xs transition-colors"
+            className="p-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/80 text-xs transition-colors"
             title="Baixar lista em planilha CSV"
           >
             <Download className="w-3.5 h-3.5" />
@@ -187,7 +187,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
           <button
             type="button"
             onClick={onOpenNewModal}
-            className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow-md active:scale-95 transition-all"
+            className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs flex items-center gap-1 shadow-md active:scale-95 transition-all"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Nova Conta</span>

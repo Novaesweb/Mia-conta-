@@ -80,6 +80,23 @@ service cloud.firestore {
              data.currency is string && data.currency.size() <= 10;
     }
 
+    function isValidAccountRequest(data) {
+      return data.id is string && data.id.size() <= 128 &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.whatsapp is string && data.whatsapp.size() >= 8 && data.whatsapp.size() <= 30 &&
+             data.passwordHash is string && data.passwordHash.size() >= 32 && data.passwordHash.size() <= 128 &&
+             data.status in ['pending', 'approved', 'rejected'] &&
+             data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    // --- Account Registration and Approval Requests ---
+    match /account_requests/{requestId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(requestId) && isValidAccountRequest(incoming());
+      allow update: if isSignedIn() && isValidId(requestId) && isValidAccountRequest(incoming());
+      allow delete: if isSignedIn() && isValidId(requestId);
+    }
+
     // --- User Collections (ABAC: Isolated strictly per UID) ---
     match /users/{userId} {
       allow get: if isOwner(userId) && isValidId(userId);

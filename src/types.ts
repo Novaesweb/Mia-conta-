@@ -90,3 +90,26 @@ export interface UserFinancialSettings {
 export type ViewTab = 'overview' | 'installments' | 'recurring' | 'calendar' | 'reports';
 
 export type FilterStatus = 'all' | 'pending' | 'paid' | 'overdue';
+
+export type AccountRequestStatus = 'pending' | 'approved' | 'rejected';
+
+export interface AccountRequest {
+  id: string;
+  name: string;
+  whatsapp: string;
+  passwordHash: string;
+  status: AccountRequestStatus;
+  createdAt: string;
+  approvedAt?: string;
+  notes?: string;
+}
+
+export interface AuthSession {
+  isUnlocked: boolean;
+  isAdmin: boolean;
+  user?: {
+    id: string;
+    name: string;
+    whatsapp: string;
+  };
+}

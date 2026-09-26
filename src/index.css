@@ -11,6 +11,17 @@ body {
   @apply font-sans bg-[#050a1e] text-slate-100 antialiased;
 }
 
+/* Prevent auto-zoom on iOS when focusing inputs or selects */
+@media screen and (max-width: 768px) {
+  input, select, textarea {
+    font-size: 16px !important;
+  }
+}
+
+button, input, select, textarea, a {
+  touch-action: manipulation;
+}
+
 .bg-operarank {
   background: radial-gradient(circle at 0% 0%, rgba(59, 130, 246, 0.15) 0%, transparent 40%),
               radial-gradient(circle at 100% 0%, rgba(30, 58, 138, 0.15) 0%, transparent 40%),

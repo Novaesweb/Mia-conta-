@@ -89,9 +89,29 @@
         "updatedAt": { "type": "string" }
       },
       "required": ["userId", "monthlyIncome", "currency"]
+    },
+    "AccountRequest": {
+      "title": "Account Request",
+      "description": "User registration request with name, password hash, and WhatsApp pending admin approval",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string", "maxLength": 100 },
+        "whatsapp": { "type": "string", "maxLength": 30 },
+        "passwordHash": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string" },
+        "approvedAt": { "type": "string" },
+        "notes": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["id", "name", "whatsapp", "passwordHash", "status", "createdAt"]
     }
   },
   "firestore": {
+    "account_requests/{requestId}": {
+      "schema": "AccountRequest",
+      "description": "User account registration and approval requests"
+    },
     "users/{userId}": {
       "schema": "UserProfile",
       "description": "User profile document"

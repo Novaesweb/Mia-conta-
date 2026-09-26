@@ -7,7 +7,6 @@ import {
   Repeat,
   DollarSign,
   FileText,
-  Tag,
   Check,
 } from 'lucide-react';
 import { Expense, ExpenseCategory, PaymentMethod, ExpenseType } from '../types';
@@ -86,7 +85,6 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
       setNotes(editingExpense.notes || '');
       setStatus(editingExpense.status);
     } else {
-      // Default due date to current month with day 10
       const today = new Date();
       const currentDay = String(today.getDate()).padStart(2, '0');
       const defaultDate = `${currentMonthKey}-${currentDay}`;
@@ -96,7 +94,7 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
       setAmount('');
       setDueDate(defaultDate);
       setCategory('Moradia');
-      setPaymentMethod('Cartão de Crédito');
+      setPaymentMethod('PIX');
       setNotes('');
       setStatus('pending');
 
@@ -109,7 +107,7 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
     }
   }, [isOpen, editingExpense, currentMonthKey]);
 
-  // Bidirectional installment calculation
+  // Installment calculations
   const handleTotalAmountChange = (valStr: string) => {
     setInstallmentTotalAmount(valStr);
     const total = parseFloat(valStr.replace(',', '.'));
@@ -224,78 +222,78 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-800 bg-slate-900/80">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150">
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden max-h-[94vh] flex flex-col">
+        {/* Header - Sticky */}
+        <div className="flex items-center justify-between px-3.5 sm:px-4 py-3 border-b border-slate-800 bg-slate-900 shrink-0">
           <div>
-            <h3 className="text-base font-bold text-white">
+            <h3 className="text-sm sm:text-base font-bold text-white">
               {editingExpense ? 'Editar Despesa' : 'Nova Despesa'}
             </h3>
-            <p className="text-xs text-slate-400">
+            <p className="text-[11px] text-slate-400">
               {editingExpense
-                ? 'Atualize os dados desta despesa'
+                ? 'Atualize os dados da conta'
                 : 'Cadastre contas avulsas, compras parceladas ou fixas'}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Tab Selection (only when creating new) */}
+        {/* Tab Selection */}
         {!editingExpense && (
-          <div className="flex border-b border-slate-800 bg-slate-950/40 p-1.5 gap-1.5 text-xs font-semibold">
+          <div className="flex border-b border-slate-800 bg-slate-950/50 p-1.5 gap-1 text-xs font-semibold shrink-0">
             <button
               type="button"
               onClick={() => setTab('single')}
-              className={`flex-1 py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 transition-all ${
+              className={`flex-1 py-1.5 px-2 rounded-lg flex items-center justify-center gap-1.5 transition-all ${
                 tab === 'single'
                   ? 'bg-indigo-600 text-white shadow-sm'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
               }`}
             >
-              <FileText className="w-3.5 h-3.5" />
-              <span>Conta Única</span>
+              <FileText className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Única</span>
             </button>
 
             <button
               type="button"
               onClick={() => setTab('installment')}
-              className={`flex-1 py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 transition-all ${
+              className={`flex-1 py-1.5 px-2 rounded-lg flex items-center justify-center gap-1.5 transition-all ${
                 tab === 'installment'
                   ? 'bg-indigo-600 text-white shadow-sm'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
               }`}
             >
-              <Layers className="w-3.5 h-3.5" />
-              <span>Compra Parcelada</span>
+              <Layers className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Parcelada</span>
             </button>
 
             <button
               type="button"
               onClick={() => setTab('recurring')}
-              className={`flex-1 py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 transition-all ${
+              className={`flex-1 py-1.5 px-2 rounded-lg flex items-center justify-center gap-1.5 transition-all ${
                 tab === 'recurring'
                   ? 'bg-indigo-600 text-white shadow-sm'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
               }`}
             >
-              <Repeat className="w-3.5 h-3.5" />
-              <span>Conta Fixa (Mensal)</span>
+              <Repeat className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Fixa Mensal</span>
             </button>
           </div>
         )}
 
-        {/* Scrollable Form Body */}
-        <form onSubmit={handleSubmit} className="overflow-y-auto p-4 space-y-4 flex-1 text-xs sm:text-sm">
-          {/* Description */}
+        {/* Form Body - Scrollable */}
+        <form onSubmit={handleSubmit} className="overflow-y-auto p-3.5 sm:p-4 space-y-3 flex-1">
+          {/* Description - 16px text-base on mobile to avoid iOS Safari zoom */}
           <div>
-            <label className="block text-slate-300 font-medium mb-1">
+            <label className="block text-slate-300 font-medium text-xs mb-1">
               {tab === 'installment'
                 ? 'Nome da Compra Parcelada *'
                 : tab === 'recurring'
@@ -307,24 +305,24 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
               required
               placeholder={
                 tab === 'installment'
-                  ? 'Ex: Celular Samsung, Sofá Sala, Curso...'
+                  ? 'Ex: Celular, Geladeira, Curso...'
                   : tab === 'recurring'
-                  ? 'Ex: Aluguel, Internet, Academia, Netflix...'
-                  : 'Ex: Conta de Luz, Mercado, Remédios...'
+                  ? 'Ex: Aluguel, Internet, Academia...'
+                  : 'Ex: Luz, Mercado, Cartão, Farmácia...'
               }
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full bg-slate-800/90 border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
+              className="w-full bg-slate-800/90 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
             />
           </div>
 
           {/* Conditional Amount & Installments */}
           {tab === 'installment' ? (
-            <div className="space-y-3 p-3 rounded-xl bg-slate-950/60 border border-indigo-500/20">
+            <div className="space-y-2.5 p-3 rounded-xl bg-slate-950/60 border border-indigo-500/20">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-indigo-300 flex items-center gap-1.5">
                   <Layers className="w-3.5 h-3.5 text-indigo-400" />
-                  Configuração de Parcelas
+                  Cálculo de Parcelas
                 </span>
                 <div className="flex items-center gap-1 text-[11px] bg-slate-800 p-0.5 rounded-md border border-slate-700">
                   <button
@@ -334,7 +332,7 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
                       installmentCalcMode === 'total' ? 'bg-indigo-600 text-white' : 'text-slate-400'
                     }`}
                   >
-                    Digitar Valor Total
+                    Valor Total
                   </button>
                   <button
                     type="button"
@@ -343,36 +341,36 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
                       installmentCalcMode === 'installment' ? 'bg-indigo-600 text-white' : 'text-slate-400'
                     }`}
                   >
-                    Digitar Por Parcela
+                    Por Parcela
                   </button>
                 </div>
               </div>
 
-              {/* Installment count */}
-              <div className="grid grid-cols-2 gap-3">
+              {/* Installment count & amount */}
+              <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">
-                    Número de Parcelas *
+                  <label className="block text-slate-300 font-medium text-xs mb-1">
+                    Nº de Parcelas *
                   </label>
                   <select
                     value={installmentsCount}
                     onChange={(e) => handleInstallmentsCountChange(Number(e.target.value))}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-base sm:text-sm text-white focus:outline-none focus:border-indigo-500"
                   >
                     {Array.from({ length: 47 }, (_, i) => i + 2).map((num) => (
                       <option key={num} value={num}>
-                        {num}x parcelas
+                        {num}x vezes
                       </option>
                     ))}
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">
-                    {installmentCalcMode === 'total' ? 'Valor Total da Compra *' : 'Valor da Parcela *'}
+                  <label className="block text-slate-300 font-medium text-xs mb-1">
+                    {installmentCalcMode === 'total' ? 'Valor Total *' : 'Valor Parcela *'}
                   </label>
                   <div className="relative">
-                    <span className="absolute left-3 top-2 text-slate-500 text-xs">R$</span>
+                    <span className="absolute left-2.5 top-2.5 text-slate-500 text-xs">R$</span>
                     {installmentCalcMode === 'total' ? (
                       <input
                         type="number"
@@ -381,7 +379,7 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
                         placeholder="0,00"
                         value={installmentTotalAmount}
                         onChange={(e) => handleTotalAmountChange(e.target.value)}
-                        className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-8 pr-3 py-2 text-white focus:outline-none focus:border-indigo-500"
+                        className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-7 pr-2 py-2 text-base sm:text-sm text-white focus:outline-none focus:border-indigo-500"
                       />
                     ) : (
                       <input
@@ -391,7 +389,7 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
                         placeholder="0,00"
                         value={installmentPerMonthAmount}
                         onChange={(e) => handlePerMonthAmountChange(e.target.value)}
-                        className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-8 pr-3 py-2 text-white focus:outline-none focus:border-indigo-500"
+                        className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-7 pr-2 py-2 text-base sm:text-sm text-white focus:outline-none focus:border-indigo-500"
                       />
                     )}
                   </div>
@@ -399,24 +397,21 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
               </div>
 
               {/* Auto calculated result summary */}
-              <div className="p-2.5 rounded-lg bg-indigo-950/30 border border-indigo-500/20 text-xs text-slate-300 flex items-center justify-between">
+              <div className="p-2 rounded-lg bg-indigo-950/40 border border-indigo-500/20 text-xs text-slate-300 flex items-center justify-between">
                 <div>
-                  <span className="text-slate-400">Cálculo automático: </span>
+                  <span className="text-slate-400">Resultado: </span>
                   <span className="font-semibold text-white">
                     {installmentsCount}x de R${' '}
                     {parseFloat(installmentPerMonthAmount || '0').toFixed(2)}
                   </span>
                 </div>
-                <div className="text-right">
-                  <span className="text-slate-400">Total: </span>
-                  <span className="font-bold text-indigo-300">
-                    R$ {parseFloat(installmentTotalAmount || '0').toFixed(2)}
-                  </span>
+                <div className="text-right font-bold text-indigo-300">
+                  Total: R$ {parseFloat(installmentTotalAmount || '0').toFixed(2)}
                 </div>
               </div>
 
               {/* First Paid Checkbox */}
-              <label className="flex items-center gap-2 cursor-pointer pt-1 text-slate-300">
+              <label className="flex items-center gap-2 cursor-pointer pt-0.5 text-slate-300 text-xs">
                 <input
                   type="checkbox"
                   checked={firstPaid}
@@ -428,11 +423,11 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
             </div>
           ) : (
             <div>
-              <label className="block text-slate-300 font-medium mb-1">
+              <label className="block text-slate-300 font-medium text-xs mb-1">
                 {tab === 'recurring' ? 'Valor Mensal Estimado *' : 'Valor da Conta (R$) *'}
               </label>
               <div className="relative">
-                <span className="absolute left-3 top-2 text-slate-500 text-xs">R$</span>
+                <span className="absolute left-3 top-2.5 text-slate-400 text-sm font-semibold">R$</span>
                 <input
                   type="number"
                   step="0.01"
@@ -440,23 +435,23 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
                   placeholder="0,00"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  className="w-full bg-slate-800/90 border border-slate-700 rounded-lg pl-8 pr-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
+                  className="w-full bg-slate-800/90 border border-slate-700 rounded-lg pl-9 pr-3 py-2 text-base sm:text-sm font-semibold text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
                 />
               </div>
             </div>
           )}
 
-          {/* Date & Recurrence day */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* Date & Payment method */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {tab === 'recurring' ? (
               <div>
-                <label className="block text-slate-300 font-medium mb-1">
+                <label className="block text-slate-300 font-medium text-xs mb-1">
                   Dia do Vencimento Todo Mês *
                 </label>
                 <select
                   value={recurringDueDay}
                   onChange={(e) => setRecurringDueDay(Number(e.target.value))}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-base sm:text-sm text-white focus:outline-none focus:border-indigo-500"
                 >
                   {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
                     <option key={day} value={day}>
@@ -467,7 +462,7 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
               </div>
             ) : (
               <div>
-                <label className="block text-slate-300 font-medium mb-1">
+                <label className="block text-slate-300 font-medium text-xs mb-1">
                   {tab === 'installment' ? 'Vencimento da 1ª Parcela *' : 'Data de Vencimento *'}
                 </label>
                 <input
@@ -475,19 +470,19 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
                   required
                   value={dueDate}
                   onChange={(e) => setDueDate(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-base sm:text-sm text-white focus:outline-none focus:border-indigo-500"
                 />
               </div>
             )}
 
             <div>
-              <label className="block text-slate-300 font-medium mb-1">
+              <label className="block text-slate-300 font-medium text-xs mb-1">
                 Forma de Pagamento *
               </label>
               <select
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-indigo-500"
+                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-base sm:text-sm text-white focus:outline-none focus:border-indigo-500"
               >
                 {PAYMENT_METHODS.map((pm) => (
                   <option key={pm} value={pm}>
@@ -498,10 +493,10 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
             </div>
           </div>
 
-          {/* Category selection */}
+          {/* Category Selection - Compact Chips */}
           <div>
-            <label className="block text-slate-300 font-medium mb-1">Categoria *</label>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-36 overflow-y-auto p-1 bg-slate-950/40 rounded-xl border border-slate-800">
+            <label className="block text-slate-300 font-medium text-xs mb-1">Categoria *</label>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-32 overflow-y-auto p-1 bg-slate-950/40 rounded-xl border border-slate-800">
               {CATEGORIES.map((cat) => {
                 const colors = CATEGORY_COLORS[cat];
                 const isSelected = category === cat;
@@ -510,9 +505,9 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
                     key={cat}
                     type="button"
                     onClick={() => setCategory(cat)}
-                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-left transition-all ${
+                    className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-medium text-left transition-all ${
                       isSelected
-                        ? `${colors.bg} ${colors.border} ${colors.text} border shadow-sm ring-1 ring-indigo-500/50`
+                        ? `${colors.bg} ${colors.border} ${colors.text} border shadow-sm ring-1 ring-indigo-500/50 font-semibold`
                         : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
                     }`}
                   >
@@ -529,53 +524,55 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
 
           {/* Status option for single accounts */}
           {tab === 'single' && !editingExpense && (
-            <div className="flex items-center gap-3 pt-1">
+            <div className="flex items-center gap-2 pt-0.5 text-xs">
               <span className="text-slate-300 font-medium">Status inicial:</span>
-              <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="radio"
-                  name="status"
-                  value="pending"
-                  checked={status === 'pending'}
-                  onChange={() => setStatus('pending')}
-                  className="text-amber-500 focus:ring-0"
-                />
-                <span className="text-amber-400">Pendente</span>
-              </label>
-              <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="radio"
-                  name="status"
-                  value="paid"
-                  checked={status === 'paid'}
-                  onChange={() => setStatus('paid')}
-                  className="text-emerald-500 focus:ring-0"
-                />
-                <span className="text-emerald-400">Já Pago</span>
-              </label>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setStatus('pending')}
+                  className={`px-2.5 py-1 rounded-lg border text-xs font-semibold transition-all ${
+                    status === 'pending'
+                      ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
+                      : 'bg-slate-800/60 border-slate-700 text-slate-400'
+                  }`}
+                >
+                  Pendente
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStatus('paid')}
+                  className={`px-2.5 py-1 rounded-lg border text-xs font-semibold transition-all ${
+                    status === 'paid'
+                      ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                      : 'bg-slate-800/60 border-slate-700 text-slate-400'
+                  }`}
+                >
+                  Já Pago
+                </button>
+              </div>
             </div>
           )}
 
           {/* Notes */}
           <div>
-            <label className="block text-slate-300 font-medium mb-1">
+            <label className="block text-slate-300 font-medium text-xs mb-1">
               Observações (opcional)
             </label>
             <textarea
               rows={2}
-              placeholder="Anotações extras, código de barras, parcelas..."
+              placeholder="Código de barras, código pix, anotações..."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full bg-slate-800/90 border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
+              className="w-full bg-slate-800/90 border border-slate-700 rounded-lg px-2.5 py-1.5 text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
             />
           </div>
 
-          {/* Actions */}
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
+          {/* Sticky Actions Footer */}
+          <div className="flex items-center justify-end gap-2 pt-2.5 border-t border-slate-800 sticky bottom-0 bg-slate-900 pb-1">
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium text-xs transition-colors"
+              className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium text-xs transition-colors"
             >
               Cancelar
             </button>

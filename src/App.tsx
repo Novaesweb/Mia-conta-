@@ -21,6 +21,7 @@ import {
   ViewTab,
   ExpenseCategory,
   PaymentMethod,
+  AccountRequest,
 } from './types';
 import {
   loadStoredData,
@@ -54,6 +55,12 @@ import {
   syncAllDataToFirestore,
 } from './lib/firestoreSync';
 import { isSessionUnlocked, setSessionUnlocked, resetPinSecurity } from './lib/pinAuth';
+import {
+  subscribeToAccountRequests,
+  fetchAllAccountRequests,
+  getSavedSession,
+  saveSession,
+} from './lib/accountRequests';
 import { PinLockScreen } from './components/PinLockScreen';
 import { MotivationalTicker } from './components/MotivationalTicker';
 import { MonthNavigator } from './components/MonthNavigator';
@@ -65,11 +72,31 @@ import { RecurringPanel } from './components/RecurringPanel';
 import { CalendarView } from './components/CalendarView';
 import { ReportsView } from './components/ReportsView';
 import { SettingsModal } from './components/SettingsModal';
+import { ApprovalPanelModal } from './components/ApprovalPanelModal';
+import { DueRemindersModal } from './components/DueRemindersModal';
+import {
+  notifyBillAdded,
+  checkAndNotify3DaysDue,
+  getUpcomingDueBills,
+  formatDisplayDate,
+} from './lib/notifications';
 import { formatBRL } from './lib/constants';
+import { Bell } from 'lucide-react';
 
 export default function App() {
-  // 6-digit PIN Lock Screen state
-  const [isUnlocked, setIsUnlocked] = useState<boolean>(() => isSessionUnlocked());
+  // Session & Authentication State
+  const initialSession = useMemo(() => getSavedSession(), []);
+  const [isUnlocked, setIsUnlocked] = useState<boolean>(() => isSessionUnlocked() || initialSession.isUnlocked);
+  const [isAdmin, setIsAdmin] = useState<boolean>(() => initialSession.isAdmin ?? true);
+  const [currentAuthUser, setCurrentAuthUser] = useState<{ id: string; name: string; whatsapp: string } | null>(
+    () => initialSession.user || null
+  );
+
+  // Account Requests & Approval Panel
+  const [accountRequests, setAccountRequests] = useState<AccountRequest[]>([]);
+  const [isApprovalPanelOpen, setIsApprovalPanelOpen] = useState(false);
+  const [isRemindersModalOpen, setIsRemindersModalOpen] = useState(false);
+  const prevPendingCountRef = useRef<number>(0);
 
   // Current Month Navigation (YYYY-MM)
   const initialMonthKey = useMemo(() => {
@@ -95,6 +122,50 @@ export default function App() {
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
 
+  // Realtime subscription for account creation & approval notifications
+  useEffect(() => {
+    const unsubscribeAccounts = subscribeToAccountRequests((requests) => {
+      setAccountRequests(requests);
+      const pendingCount = requests.filter((r) => r.status === 'pending').length;
+
+      // Realtime notification when a new account is registered while in the app!
+      if (prevPendingCountRef.current > 0 && pendingCount > prevPendingCountRef.current) {
+        const latest = requests.find((r) => r.status === 'pending');
+        if (latest) {
+          toast(
+            (t) => (
+              <div className="flex flex-col gap-1 text-xs">
+                <div className="flex items-center gap-1.5 font-bold text-amber-400">
+                  <span className="text-base">🔔</span>
+                  <span>Novo cadastro para aprovar!</span>
+                </div>
+                <div className="text-slate-300">
+                  <strong className="text-white">{latest.name}</strong> ({latest.whatsapp})
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    toast.dismiss(t.id);
+                    setIsApprovalPanelOpen(true);
+                  }}
+                  className="mt-1 px-2.5 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded text-[11px] font-bold self-start"
+                >
+                  Abrir Aprovações
+                </button>
+              </div>
+            ),
+            { duration: 8000 }
+          );
+        }
+      }
+      prevPendingCountRef.current = pendingCount;
+    });
+
+    return () => {
+      unsubscribeAccounts();
+    };
+  }, []);
+
   // 1. Initial Load from Local Storage Cache
   useEffect(() => {
     const cached = loadStoredData();
@@ -103,6 +174,49 @@ export default function App() {
     setRecurringTemplates(cached.recurringTemplates);
     setSettings(cached.settings);
   }, []);
+
+  // 3-Day upcoming bills notification check
+  useEffect(() => {
+    if (expenses.length > 0 && isUnlocked) {
+      const due3Days = checkAndNotify3DaysDue(expenses);
+      if (due3Days.length > 0) {
+        toast(
+          (t) => (
+            <div className="flex flex-col gap-1 text-xs">
+              <div className="flex items-center gap-1.5 font-bold text-amber-400">
+                <span className="text-base">⏰</span>
+                <span>Conta vencendo em 3 dias!</span>
+              </div>
+              <div className="text-slate-200">
+                {due3Days.length === 1 ? (
+                  <>
+                    <strong>{due3Days[0].description}</strong> ({formatBRL(due3Days[0].amount)}) vence em{' '}
+                    {formatDisplayDate(due3Days[0].dueDate)}.
+                  </>
+                ) : (
+                  `Você tem ${due3Days.length} contas vencendo em 3 dias.`
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  toast.dismiss(t.id);
+                  setIsRemindersModalOpen(true);
+                }}
+                className="mt-1 px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded text-[11px] self-start shadow-sm"
+              >
+                Ver Lembretes
+              </button>
+            </div>
+          ),
+          { duration: 9000 }
+        );
+      }
+    }
+  }, [expenses, isUnlocked]);
+
+  // Reminders / upcoming bills data
+  const remindersData = useMemo(() => getUpcomingDueBills(expenses), [expenses]);
 
   // 2. Reliable Firebase Connection & Realtime Cloud Sync
   useEffect(() => {
@@ -406,7 +520,17 @@ export default function App() {
       saveExpenseToFirestore(currentUser.uid, newExp);
     }
 
-    toast.success('Despesa cadastrada com sucesso!');
+    notifyBillAdded({
+      description: newExp.description,
+      amount: newExp.amount,
+      dueDate: newExp.dueDate,
+      type: 'single',
+    });
+
+    toast.success(
+      `Conta "${newExp.description}" de ${formatBRL(newExp.amount)} cadastrada com sucesso!`,
+      { icon: '🔔' }
+    );
   };
 
   // 4. Save Installment Purchase
@@ -436,9 +560,19 @@ export default function App() {
       saveInstallmentGroupToFirestore(currentUser.uid, group, newInstallmentExpenses);
     }
 
+    notifyBillAdded({
+      description: params.title,
+      amount: params.totalAmount,
+      dueDate: params.firstDueDate,
+      type: 'installment',
+      installmentsCount: params.installmentsCount,
+    });
+
     toast.success(
-      `Compra "${params.title}" parcelada em ${params.installmentsCount}x cadastrada e distribuída pelos próximos meses!`,
-      { duration: 4000 }
+      `Compra "${params.title}" parcelada em ${params.installmentsCount}x de ${formatBRL(
+        params.installmentAmount
+      )} cadastrada!`,
+      { duration: 4500, icon: '💳' }
     );
   };
 
@@ -483,7 +617,15 @@ export default function App() {
       batchUpdateExpensesInFirestore(currentUser.uid, newExpenses);
     }
 
-    toast.success(`Conta fixa "${params.title}" adicionada com sucesso!`);
+    notifyBillAdded({
+      description: params.title,
+      amount: params.amount,
+      type: 'recurring',
+    });
+
+    toast.success(`Conta fixa "${params.title}" de ${formatBRL(params.amount)} cadastrada com sucesso!`, {
+      icon: '🔄',
+    });
   };
 
   // 6. Update Existing Expense
@@ -792,9 +934,16 @@ export default function App() {
   // Lock the app screen with 6-digit PIN
   const handleLockApp = () => {
     setSessionUnlocked(false);
+    saveSession({ isUnlocked: false, isAdmin: false });
     setIsUnlocked(false);
+    setCurrentAuthUser(null);
     toast('Aplicativo bloqueado.', { icon: '🔒' });
   };
+
+  // Pending approval requests counter for admin notifications
+  const pendingRequestsCount = useMemo(() => {
+    return accountRequests.filter((r) => r.status === 'pending').length;
+  }, [accountRequests]);
 
   // Current month expenses filter
   const monthExpenses = useMemo(() => {
@@ -817,7 +966,13 @@ export default function App() {
           }}
         />
         <PinLockScreen
-          onUnlocked={() => setIsUnlocked(true)}
+          onUnlocked={(adminMode = true, user) => {
+            setIsUnlocked(true);
+            setIsAdmin(adminMode);
+            if (user) {
+              setCurrentAuthUser(user);
+            }
+          }}
           onResetAllData={handleClearAll}
         />
       </>
@@ -840,33 +995,42 @@ export default function App() {
       />
 
       {/* Top Navbar */}
-      <header className="sticky top-0 z-40 bg-slate-950/85 backdrop-blur-xl border-b border-slate-800/80 px-3 sm:px-6 py-2">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-40 bg-slate-950/85 backdrop-blur-xl border-b border-slate-800/80 px-2.5 sm:px-5 py-1.5">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2.5">
           {/* Logo & Brand */}
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-emerald-500 flex items-center justify-center text-white shadow-md shadow-indigo-600/20 shrink-0">
-              <Wallet className="w-4 h-4 sm:w-5 sm:h-5" />
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-gradient-to-tr from-indigo-600 via-indigo-500 to-emerald-500 flex items-center justify-center text-white shadow-md shadow-indigo-600/20 shrink-0">
+              <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm sm:text-base font-extrabold tracking-tight text-white">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs sm:text-sm font-extrabold tracking-tight text-white">
                   Contas em Dia
                 </span>
-                <span className="hidden xs:inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <span className="hidden xs:inline-block px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                   Gestão Pessoal
                 </span>
               </div>
-              <p className="text-[10px] sm:text-xs text-slate-400 hidden sm:block">
-                Contas do mês • Compras parceladas • Despesas fixas recorrentes
+              <p className="text-[10px] text-slate-400 hidden sm:block">
+                Contas do mês • Compras parceladas • Despesas fixas
               </p>
             </div>
           </div>
 
           {/* User Quick Actions */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            {/* Logged in User chip */}
+            {currentAuthUser && (
+              <div className="hidden md:flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-slate-300">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="text-slate-400 text-[10px]">Usuário:</span>
+                <span className="font-bold text-white max-w-[120px] truncate">{currentAuthUser.name}</span>
+              </div>
+            )}
+
             {/* Live Firebase Cloud indicator */}
             <div
-              className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-colors ${
+              className={`hidden sm:flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors ${
                 isFirebaseConnected
                   ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
                   : 'bg-slate-900 border-slate-800 text-slate-400'
@@ -881,12 +1045,56 @@ export default function App() {
               <span>{isFirebaseConnected ? 'Firebase Ativo' : 'Conectando...'}</span>
             </div>
 
-            {/* Lock App Button (Replaces Google account login) */}
+            {/* Due Reminders Bell Button & Badge */}
+            <button
+              type="button"
+              onClick={() => setIsRemindersModalOpen(true)}
+              className={`relative px-2 py-1 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm active:scale-95 ${
+                remindersData.dueIn3Days.length > 0
+                  ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25 animate-pulse'
+                  : remindersData.totalUpcomingCount > 0
+                  ? 'bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white'
+                  : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+              }`}
+              title="Lembretes de Vencimento (Contas em 3 dias)"
+            >
+              <Bell className="w-3.5 h-3.5 text-amber-400" />
+              <span className="hidden sm:inline">Lembretes</span>
+              {remindersData.totalUpcomingCount > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-amber-500 text-slate-950">
+                  {remindersData.totalUpcomingCount}
+                </span>
+              )}
+            </button>
+
+            {/* Admin Approvals Button & Badge with real-time pending counter */}
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setIsApprovalPanelOpen(true)}
+                className={`relative px-2 py-1 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm active:scale-95 ${
+                  pendingRequestsCount > 0
+                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25 animate-pulse'
+                    : 'bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+                title="Painel de Aprovações de Novos Cadastros"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
+                <span className="hidden xs:inline">Aprovações</span>
+                {pendingRequestsCount > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-amber-500 text-slate-950">
+                    {pendingRequestsCount}
+                  </span>
+                )}
+              </button>
+            )}
+
+            {/* Lock App Button */}
             <button
               type="button"
               onClick={handleLockApp}
-              className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 hover:border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm active:scale-95"
-              title="Bloquear com código de 6 dígitos"
+              className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 hover:border-slate-700 text-xs font-semibold flex items-center gap-1 transition-colors shadow-sm active:scale-95"
+              title="Bloquear aplicativo"
             >
               <Lock className="w-3.5 h-3.5 text-indigo-400" />
               <span className="hidden xs:inline">Bloquear</span>
@@ -899,7 +1107,7 @@ export default function App() {
                 setEditingExpense(null);
                 setIsExpenseModalOpen(true);
               }}
-              className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow-md shadow-indigo-600/20 active:scale-95 transition-all"
+              className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs flex items-center gap-1 shadow-md shadow-indigo-600/20 active:scale-95 transition-all"
             >
               <Plus className="w-3.5 h-3.5" />
               <span className="hidden xs:inline">Nova Conta</span>
@@ -909,20 +1117,39 @@ export default function App() {
             <button
               type="button"
               onClick={() => setIsSettingsModalOpen(true)}
-              className="p-1.5 sm:p-2 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-400 hover:text-white transition-colors"
+              className="p-1 rounded-lg bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-400 hover:text-white transition-colors"
               title="Configurações e Backup"
             >
-              <SettingsIcon className="w-4 h-4" />
+              <SettingsIcon className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 space-y-4">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-2.5 sm:px-5 py-2.5 space-y-2.5 sm:space-y-3">
         {/* 1. Motivational & Impact Banner (rotates every 1 minute) */}
         {settings.showMotivationalBanner && (
           <MotivationalTicker intervalSeconds={settings.phraseIntervalSeconds || 60} />
+        )}
+
+        {/* 1.1 Upcoming 3-Days Due Alert Banner */}
+        {remindersData.dueIn3Days.length > 0 && (
+          <div className="p-2 sm:p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-2 text-xs animate-in fade-in">
+            <div className="flex items-center gap-2 text-amber-300">
+              <span className="p-1 rounded-lg bg-amber-500/20 text-amber-400 font-bold shrink-0">⏰</span>
+              <span>
+                <strong>{remindersData.dueIn3Days.length} conta{remindersData.dueIn3Days.length > 1 ? 's' : ''}</strong> com vencimento em <strong>3 dias</strong> ({remindersData.dueIn3Days.map((e) => e.description).slice(0, 2).join(', ')}{remindersData.dueIn3Days.length > 2 ? '...' : ''})
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsRemindersModalOpen(true)}
+              className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] whitespace-nowrap shadow-sm active:scale-95 transition-all"
+            >
+              Ver Lembretes
+            </button>
+          </div>
         )}
 
         {/* 2. Month Navigator (Past/Future, Selectors, Current Month) */}
@@ -933,7 +1160,7 @@ export default function App() {
           overdueCount={monthExpenses.filter((e) => e.status === 'pending').length}
         />
 
-        {/* 3. Real-time Indicators (Total, Pago, Pendente, Vencidas, Saldo Livre Previsto) */}
+        {/* 3. Real-time Indicators (Total, Pago, Pendente, Vencidas) */}
         <IndicatorsCards
           expenses={monthExpenses}
           monthlyIncome={settings.monthlyIncome}
@@ -941,11 +1168,11 @@ export default function App() {
         />
 
         {/* 4. Navigation View Tabs (Overview, Meus Parcelamentos, Contas Fixas, Calendário, Relatórios) */}
-        <div className="flex items-center border-b border-slate-800/80 gap-1 overflow-x-auto no-scrollbar pt-1 text-xs font-semibold">
+        <div className="flex items-center border-b border-slate-800/80 gap-1 overflow-x-auto no-scrollbar pt-0.5 text-xs font-semibold">
           <button
             type="button"
             onClick={() => setActiveTab('overview')}
-            className={`py-2 px-3 rounded-t-lg flex items-center gap-2 border-b-2 transition-all whitespace-nowrap ${
+            className={`py-1.5 px-2.5 rounded-t-lg flex items-center gap-1.5 border-b-2 transition-all whitespace-nowrap ${
               activeTab === 'overview'
                 ? 'border-indigo-500 text-indigo-400 bg-slate-900/60'
                 : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/30'
@@ -1155,6 +1382,22 @@ export default function App() {
         onClearAll={handleClearAll}
         isFirebaseConnected={isFirebaseConnected}
         onForceSyncFirebase={handleForceSyncFirebase}
+        onOpenApprovals={() => setIsApprovalPanelOpen(true)}
+        pendingApprovalsCount={pendingRequestsCount}
+      />
+
+      <ApprovalPanelModal
+        isOpen={isApprovalPanelOpen}
+        onClose={() => setIsApprovalPanelOpen(false)}
+        requests={accountRequests}
+        onRefresh={() => fetchAllAccountRequests().then(setAccountRequests)}
+      />
+
+      <DueRemindersModal
+        isOpen={isRemindersModalOpen}
+        onClose={() => setIsRemindersModalOpen(false)}
+        expenses={expenses}
+        onTogglePay={handleToggleStatus}
       />
     </div>
   );
