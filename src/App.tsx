@@ -75,7 +75,6 @@ import { SettingsModal } from './components/SettingsModal';
 import { ApprovalPanelModal } from './components/ApprovalPanelModal';
 import { DueRemindersModal } from './components/DueRemindersModal';
 import { PWAInstallModal } from './components/PWAInstallModal';
-import { SyncUpdateModal } from './components/SyncUpdateModal';
 import { usePWAInstall } from './lib/usePWAInstall';
 import {
   notifyBillAdded,
@@ -84,7 +83,7 @@ import {
   formatDisplayDate,
 } from './lib/notifications';
 import { formatBRL } from './lib/constants';
-import { Bell, Download, RefreshCw } from 'lucide-react';
+import { Bell, Download } from 'lucide-react';
 
 export default function App() {
   // Session & Authentication State
@@ -100,7 +99,6 @@ export default function App() {
   const [isApprovalPanelOpen, setIsApprovalPanelOpen] = useState(false);
   const [isRemindersModalOpen, setIsRemindersModalOpen] = useState(false);
   const [isPWAInstallModalOpen, setIsPWAInstallModalOpen] = useState(false);
-  const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
   const { isInstalled: isPWAInstalled } = usePWAInstall();
   const prevPendingCountRef = useRef<number>(0);
 
@@ -1099,17 +1097,6 @@ export default function App() {
               <span className="hidden lg:inline">{isFirebaseConnected ? 'Firebase Ativo' : 'Conectando...'}</span>
             </div>
 
-            {/* Botão Atualizar com Porcentagem e Sincronização */}
-            <button
-              type="button"
-              onClick={() => setIsSyncModalOpen(true)}
-              className="px-2 sm:px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 text-indigo-300 hover:text-white border border-indigo-500/40 text-xs font-bold flex items-center gap-1 sm:gap-1.5 transition-all shadow-sm active:scale-95"
-              title="Buscar e baixar atualizações do Firebase em tempo real"
-            >
-              <RefreshCw className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Atualizar</span>
-            </button>
-
             {/* Due Reminders Bell Button & Badge */}
             <button
               type="button"
@@ -1482,12 +1469,6 @@ export default function App() {
       <PWAInstallModal
         isOpen={isPWAInstallModalOpen}
         onClose={() => setIsPWAInstallModalOpen(false)}
-      />
-
-      <SyncUpdateModal
-        isOpen={isSyncModalOpen}
-        onClose={() => setIsSyncModalOpen(false)}
-        onPerformSync={handlePerformSync}
       />
     </div>
   );

@@ -14,7 +14,6 @@ import {
   ArrowLeft,
   Download,
   Smartphone,
-  RefreshCw,
 } from 'lucide-react';
 import { setSessionUnlocked } from '../lib/pinAuth';
 import {
@@ -29,7 +28,6 @@ import {
 } from '../lib/accountRequests';
 import { usePWAInstall } from '../lib/usePWAInstall';
 import { PWAInstallModal } from './PWAInstallModal';
-import { SyncUpdateModal } from './SyncUpdateModal';
 import toast from 'react-hot-toast';
 
 interface PinLockScreenProps {
@@ -43,7 +41,6 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
 
   // PWA Install State & Modal
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
-  const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
   const [isCloudConnected, setIsCloudConnected] = useState(true);
   const { isInstallable, isInstalled, install } = usePWAInstall();
 
@@ -54,24 +51,6 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
       setIsCloudConnected(true);
     });
     return () => unsubscribe();
-  }, []);
-
-  // Handle Syncing directly from Lock Screen (memoized)
-  const handlePerformSyncLockScreen = useCallback(async () => {
-    try {
-      await fetchAllAccountRequests();
-      setIsCloudConnected(true);
-      return {
-        success: true,
-        message: 'Permissões e dados sincronizados com o Firebase!',
-      };
-    } catch {
-      setIsCloudConnected(false);
-      return {
-        success: false,
-        message: 'Falha ao conectar ao servidor. Verifique sua rede.',
-      };
-    }
   }, []);
 
   // 6-digit PIN state (Keypad)
@@ -318,22 +297,12 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
             : 'Criar cadastro com código de 6 dígitos'}
         </p>
 
-        {/* Status da Nuvem, Botão de Atualizar & Baixar App (Posicionados mais para baixo no card) */}
+        {/* Status da Nuvem & Baixar App (Posicionados de forma limpa no card) */}
         <div className="flex flex-wrap items-center justify-center gap-2 mb-4 w-full px-2">
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-[11px] font-medium text-slate-300 shadow-sm">
             <span className={`w-2 h-2 rounded-full ${isCloudConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
             <span>{isCloudConnected ? 'Nuvem Conectada' : 'Offline'}</span>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setIsSyncModalOpen(true)}
-            className="px-3 py-1 rounded-full bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/35 text-indigo-300 hover:text-white text-[11px] font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
-            title="Buscar e baixar atualizações do servidor"
-          >
-            <RefreshCw className="w-3 h-3 text-indigo-400" />
-            <span>Atualizar</span>
-          </button>
 
           {!isInstalled && (
             <button
@@ -717,13 +686,6 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
       <PWAInstallModal
         isOpen={isInstallModalOpen}
         onClose={() => setIsInstallModalOpen(false)}
-      />
-
-      {/* Sync Update Modal */}
-      <SyncUpdateModal
-        isOpen={isSyncModalOpen}
-        onClose={() => setIsSyncModalOpen(false)}
-        onPerformSync={handlePerformSyncLockScreen}
       />
     </div>
   );
