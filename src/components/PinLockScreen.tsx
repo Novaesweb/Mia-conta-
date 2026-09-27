@@ -277,13 +277,21 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
       <div className="fixed bottom-1/4 left-1/2 -translate-x-1/2 translate-y-1/2 w-80 h-80 bg-emerald-600/10 rounded-full blur-3xl pointer-events-none" />
 
       <div className="relative w-full max-w-sm flex flex-col items-center text-center my-auto py-4">
-        {/* Brand Icon */}
-        <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-600 to-emerald-500 p-0.5 shadow-xl shadow-indigo-600/20 mb-2 animate-in zoom-in-90 duration-300">
-          <div className="w-full h-full bg-slate-950 rounded-[14px] flex items-center justify-center">
+        {/* Brand Logo Image */}
+        <div className="relative mb-3 animate-in zoom-in-90 duration-300">
+          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden p-0.5 bg-gradient-to-tr from-indigo-500 via-emerald-400 to-amber-300 shadow-2xl shadow-indigo-600/30">
+            <img
+              src="/app-logo.jpg"
+              alt="Contas em Dia Logo"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover rounded-[14px]"
+            />
+          </div>
+          <div className="absolute -bottom-1 -right-1 p-1.5 bg-slate-950 border border-slate-800 rounded-full shadow-md">
             {viewMode === 'register' ? (
-              <UserPlus className="w-7 h-7 text-emerald-400" />
+              <UserPlus className="w-3.5 h-3.5 text-emerald-400" />
             ) : (
-              <Lock className="w-7 h-7 text-indigo-400" />
+              <Lock className="w-3.5 h-3.5 text-indigo-400" />
             )}
           </div>
         </div>

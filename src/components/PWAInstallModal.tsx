@@ -43,10 +43,13 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({ isOpen, onClos
         {/* Header */}
         <div className="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/80">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-emerald-500 p-0.5 shadow-md shadow-indigo-600/20">
-              <div className="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center text-emerald-400">
-                <Download className="w-5 h-5" />
-              </div>
+            <div className="w-12 h-12 rounded-xl overflow-hidden p-0.5 bg-gradient-to-tr from-indigo-600 to-emerald-500 shadow-md shadow-indigo-600/20 shrink-0">
+              <img
+                src="/app-logo.jpg"
+                alt="Contas em Dia"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover rounded-[10px]"
+              />
             </div>
             <div>
               <h2 className="text-base font-bold text-white flex items-center gap-1.5">

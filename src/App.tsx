@@ -1051,8 +1051,13 @@ export default function App() {
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-2.5">
           {/* Logo & Brand */}
           <div className="flex items-center gap-2.5 min-w-0 shrink-0">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-emerald-500 flex items-center justify-center text-white shadow-md shadow-indigo-600/25 shrink-0">
-              <Wallet className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden p-0.5 bg-gradient-to-tr from-indigo-600 via-indigo-500 to-emerald-500 shadow-md shadow-indigo-600/25 shrink-0">
+              <img
+                src="/app-logo.jpg"
+                alt="Contas em Dia"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover rounded-[10px]"
+              />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
