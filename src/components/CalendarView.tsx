@@ -53,12 +53,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         </div>
 
         {/* Calendar days grid */}
-        <div className="grid grid-cols-7 gap-1 sm:gap-2">
+        <div className="grid grid-cols-7 gap-1.5 sm:gap-2.5">
           {/* Empty cells before month starts */}
           {Array.from({ length: firstDayOfWeek }).map((_, i) => (
             <div
               key={`empty-${i}`}
-              className="min-h-[64px] sm:min-h-[85px] rounded-xl bg-slate-950/20 border border-slate-800/40 opacity-30"
+              className="min-h-[75px] sm:min-h-[100px] rounded-2xl bg-slate-950/20 border border-slate-800/40 opacity-30"
             />
           ))}
 
@@ -80,32 +80,32 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               <div
                 key={dateStr}
                 onClick={() => dayExpenses.length > 0 && setSelectedDayDate(dateStr)}
-                className={`min-h-[64px] sm:min-h-[85px] p-1.5 sm:p-2 rounded-xl border transition-all flex flex-col justify-between ${
+                className={`min-h-[75px] sm:min-h-[100px] p-2 sm:p-2.5 rounded-2xl border transition-all flex flex-col justify-between ${
                   dayExpenses.length > 0 ? 'cursor-pointer' : ''
                 } ${
                   isSelected
-                    ? 'ring-2 ring-indigo-500 bg-indigo-950/30 border-indigo-500/50'
+                    ? 'ring-2 ring-indigo-500 bg-indigo-950/40 border-indigo-500/60 shadow-lg shadow-indigo-500/20 scale-[1.02]'
                     : isToday
-                    ? 'border-indigo-500/40 bg-indigo-950/10'
+                    ? 'border-indigo-500/50 bg-indigo-950/20'
                     : dayExpenses.length > 0
-                    ? 'bg-slate-800/50 hover:bg-slate-800/80 border-slate-700/80'
-                    : 'bg-slate-950/30 border-slate-800/50 text-slate-500'
+                    ? 'bg-slate-800/60 hover:bg-slate-800/90 border-slate-700/80'
+                    : 'bg-slate-950/40 border-slate-800/50 text-slate-500'
                 }`}
               >
                 {/* Day Header */}
                 <div className="flex items-center justify-between">
                   <span
-                    className={`text-xs font-bold ${
+                    className={`text-xs sm:text-sm font-black ${
                       isToday
-                        ? 'w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center'
-                        : 'text-slate-300'
+                        ? 'w-6 h-6 sm:w-7 sm:h-7 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-md'
+                        : 'text-slate-200'
                     }`}
                   >
                     {dayNum}
                   </span>
 
                   {dayExpenses.length > 0 && (
-                    <span className="text-[10px] px-1 py-0.2 rounded font-semibold bg-slate-800 text-slate-400">
+                    <span className="text-[10px] sm:text-xs px-1.5 py-0.5 rounded-lg font-bold bg-slate-900 border border-slate-700 text-slate-300">
                       {dayExpenses.length}
                     </span>
                   )}
@@ -113,9 +113,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
                 {/* Day Indicators */}
                 {dayExpenses.length > 0 && (
-                  <div className="mt-1 space-y-0.5">
+                  <div className="mt-1 space-y-1">
                     <div
-                      className={`text-[10px] sm:text-xs font-bold truncate ${
+                      className={`text-xs sm:text-sm font-black truncate tracking-tight ${
                         allPaid
                           ? 'text-emerald-400'
                           : hasOverdue
@@ -126,16 +126,16 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       {formatBRL(totalAmount)}
                     </div>
 
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1.5">
                       {allPaid ? (
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                        <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
                       ) : hasOverdue ? (
-                        <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0 animate-pulse" />
+                        <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0 animate-pulse" />
                       ) : (
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
+                        <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
                       )}
-                      <span className="text-[9px] text-slate-400 truncate hidden sm:inline">
-                        {allPaid ? 'Pago' : hasOverdue ? 'Atrasado' : 'A pagar'}
+                      <span className="text-[10px] text-slate-400 truncate hidden sm:inline font-semibold">
+                        {allPaid ? 'Pago' : hasOverdue ? 'Atrasado' : 'Pendente'}
                       </span>
                     </div>
                   </div>

@@ -88,15 +88,15 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
   return (
     <div className="space-y-2.5">
       {/* Action Bar & Controls */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 p-2 sm:p-2.5 rounded-xl shadow-sm">
-        {/* Left: Filter Buttons */}
-        <div className="flex flex-wrap items-center gap-1 text-xs font-medium">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-900/95 border border-slate-800 p-3 sm:p-4 rounded-2xl shadow-md">
+        {/* Left: Filter Buttons (Larger & More Robust) */}
+        <div className="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm font-bold">
           <button
             type="button"
             onClick={() => setFilter('all')}
-            className={`px-2 py-1 rounded-lg transition-all ${
+            className={`px-3.5 py-2 rounded-xl transition-all ${
               filter === 'all'
-                ? 'bg-indigo-600 text-white shadow-sm'
+                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
                 : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
             }`}
           >
@@ -106,56 +106,56 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
           <button
             type="button"
             onClick={() => setFilter('pending')}
-            className={`px-2 py-1 rounded-lg transition-all flex items-center gap-1 ${
+            className={`px-3.5 py-2 rounded-xl transition-all flex items-center gap-1.5 ${
               filter === 'pending'
-                ? 'bg-amber-600 text-white shadow-sm'
-                : 'bg-slate-800 text-amber-300/80 hover:bg-slate-700'
+                ? 'bg-amber-600 text-white shadow-md shadow-amber-600/30'
+                : 'bg-slate-800 text-amber-300 hover:bg-slate-700'
             }`}
           >
-            <Clock className="w-3 h-3 text-amber-400" />
+            <Clock className="w-4 h-4 text-amber-400" />
             <span>Pendentes ({pendingCount})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setFilter('paid')}
-            className={`px-2 py-1 rounded-lg transition-all flex items-center gap-1 ${
+            className={`px-3.5 py-2 rounded-xl transition-all flex items-center gap-1.5 ${
               filter === 'paid'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'bg-slate-800 text-emerald-300/80 hover:bg-slate-700'
+                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
+                : 'bg-slate-800 text-emerald-300 hover:bg-slate-700'
             }`}
           >
-            <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
             <span>Pagas ({paidCount})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setFilter('overdue')}
-            className={`px-2 py-1 rounded-lg transition-all flex items-center gap-1 ${
+            className={`px-3.5 py-2 rounded-xl transition-all flex items-center gap-1.5 ${
               filter === 'overdue'
-                ? 'bg-rose-600 text-white shadow-sm'
+                ? 'bg-rose-600 text-white shadow-md shadow-rose-600/30'
                 : overdueCount > 0
                 ? 'bg-rose-500/20 text-rose-300 hover:bg-rose-500/30'
                 : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
             }`}
           >
-            <AlertTriangle className="w-3 h-3 text-rose-400" />
+            <AlertTriangle className="w-4 h-4 text-rose-400" />
             <span>Vencidas ({overdueCount})</span>
           </button>
         </div>
 
         {/* Right: Search & Actions */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Search box */}
-          <div className="relative flex-1 sm:w-44 md:w-52">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+          <div className="relative flex-1 sm:w-52 md:w-60">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
             <input
               type="text"
-              placeholder="Buscar conta..."
+              placeholder="Buscar conta / dívida..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-slate-800/90 border border-slate-700/80 rounded-lg pl-8 pr-2.5 py-1 text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
+              className="w-full bg-slate-800/95 border border-slate-700 rounded-xl pl-9 pr-3 py-2 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-indigo-500 transition-colors shadow-inner"
             />
           </div>
 
@@ -164,11 +164,11 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
             <button
               type="button"
               onClick={() => setShowPayAllConfirm(true)}
-              className="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold flex items-center gap-1 transition-all active:scale-95 shadow-sm"
+              className="px-3.5 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/35 text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all active:scale-95 shadow-sm"
               title="Quitar todas as contas pendentes da lista visível"
             >
-              <CheckCheck className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Pagar ({pendingVisible.length})</span>
+              <CheckCheck className="w-4 h-4 text-emerald-400" />
+              <span>Quitar Todas ({pendingVisible.length})</span>
             </button>
           )}
 
@@ -176,19 +176,19 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
           <button
             type="button"
             onClick={onExportCSV}
-            className="p-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/80 text-xs transition-colors"
+            className="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 text-sm transition-colors"
             title="Baixar lista em planilha CSV"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-4 h-4" />
           </button>
 
           {/* Add New Expense Button */}
           <button
             type="button"
             onClick={onOpenNewModal}
-            className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs flex items-center gap-1 shadow-md active:scale-95 transition-all"
+            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-md shadow-indigo-600/30 active:scale-95 transition-all"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-4 h-4" />
             <span>Nova Conta</span>
           </button>
         </div>
@@ -196,31 +196,31 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
 
       {/* Confirmation Modal for Pay All */}
       {showPayAllConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/75 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 max-w-sm w-full shadow-2xl text-center space-y-4">
-            <div className="w-12 h-12 rounded-full bg-emerald-500/10 text-emerald-400 flex items-center justify-center mx-auto border border-emerald-500/20">
-              <CheckCheck className="w-6 h-6" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-sm w-full shadow-2xl text-center space-y-4">
+            <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center mx-auto border border-emerald-500/30">
+              <CheckCheck className="w-7 h-7" />
             </div>
             <div>
-              <h4 className="text-sm sm:text-base font-bold text-white">
+              <h4 className="text-base sm:text-lg font-black text-white">
                 Pagar todas as {pendingVisible.length} contas visíveis?
               </h4>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="text-xs sm:text-sm text-slate-400 mt-1.5">
                 Todas as despesas pendentes exibidas no filtro atual serão marcadas como quitadas com a data de hoje.
               </p>
             </div>
-            <div className="flex items-center justify-center gap-2 pt-1">
+            <div className="flex items-center justify-center gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={() => setShowPayAllConfirm(false)}
-                className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs hover:bg-slate-700"
+                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs sm:text-sm font-semibold hover:bg-slate-700"
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={handleConfirmPayAll}
-                className="px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-500 shadow-md"
+                className="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-bold hover:bg-emerald-500 shadow-md shadow-emerald-600/30"
               >
                 Confirmar Quitação
               </button>
@@ -231,15 +231,15 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
 
       {/* Expenses Table or Cards */}
       {filtered.length === 0 ? (
-        <div className="bg-slate-900/60 border border-slate-800/80 rounded-xl p-8 sm:p-12 text-center flex flex-col items-center justify-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-400">
-            <AlertCircle className="w-6 h-6" />
+        <div className="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-8 sm:p-14 text-center flex flex-col items-center justify-center space-y-4">
+          <div className="w-16 h-16 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-400">
+            <AlertCircle className="w-8 h-8" />
           </div>
           <div>
-            <h3 className="text-sm sm:text-base font-bold text-white">
+            <h3 className="text-base sm:text-lg font-black text-white">
               Nenhuma conta para este mês
             </h3>
-            <p className="text-xs text-slate-400 max-w-sm mt-1">
+            <p className="text-xs sm:text-sm text-slate-400 max-w-sm mt-1">
               {search
                 ? `Nenhum resultado para "${search}". Tente outro termo.`
                 : filter !== 'all'
@@ -250,26 +250,26 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
           <button
             type="button"
             onClick={onOpenNewModal}
-            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-md active:scale-95 transition-all"
+            className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-lg shadow-indigo-600/30 active:scale-95 transition-all"
           >
             <Plus className="w-4 h-4" />
-            <span>Cadastrar Conta</span>
+            <span>Cadastrar Nova Conta</span>
           </button>
         </div>
       ) : (
-        <div className="bg-slate-900/80 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
+        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-md">
           {/* List header (desktop) */}
-          <div className="hidden md:grid md:grid-cols-12 gap-2 px-3 py-2 bg-slate-950/60 border-b border-slate-800 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+          <div className="hidden md:grid md:grid-cols-12 gap-3 px-5 py-3 bg-slate-950/70 border-b border-slate-800 text-xs font-bold text-slate-400 uppercase tracking-wider">
             <div className="col-span-1 text-center">Status</div>
-            <div className="col-span-4">Descrição</div>
+            <div className="col-span-4">Descrição da Dívida</div>
             <div className="col-span-2">Categoria</div>
             <div className="col-span-2">Vencimento</div>
-            <div className="col-span-2 text-right">Valor (R$)</div>
+            <div className="col-span-2 text-right">Valor</div>
             <div className="col-span-1 text-right">Ações</div>
           </div>
 
-          {/* List items */}
-          <div className="divide-y divide-slate-800/60">
+          {/* List items (Bigger, cleaner, robust, NO installment bars/badges) */}
+          <div className="divide-y divide-slate-800/80">
             {filtered.map((exp) => {
               const isPaid = exp.status === 'paid';
               const overdue = isOverdue(exp.dueDate, exp.status);
@@ -279,20 +279,20 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
               return (
                 <div
                   key={exp.id}
-                  className={`p-2.5 sm:px-3 sm:py-2.5 flex flex-col md:grid md:grid-cols-12 gap-2 md:items-center transition-colors ${
+                  className={`p-3.5 sm:px-5 sm:py-4 flex flex-col md:grid md:grid-cols-12 gap-3 md:items-center transition-all ${
                     isPaid
                       ? 'bg-slate-900/30 hover:bg-slate-900/60'
                       : overdue
-                      ? 'bg-rose-950/10 hover:bg-rose-950/20'
-                      : 'hover:bg-slate-800/40'
+                      ? 'bg-rose-950/15 hover:bg-rose-950/25 border-l-4 border-l-rose-500'
+                      : 'hover:bg-slate-800/50'
                   }`}
                 >
-                  {/* Status Toggle & Checkbox */}
+                  {/* Status Toggle & Checkbox (Bigger button) */}
                   <div className="flex items-center justify-between md:justify-center md:col-span-1">
                     <button
                       type="button"
                       onClick={() => onToggleStatus(exp.id)}
-                      className={`p-1 rounded-lg transition-transform active:scale-90 flex items-center gap-1.5 text-xs font-semibold ${
+                      className={`p-1 rounded-xl transition-transform active:scale-90 flex items-center gap-2 text-xs sm:text-sm font-bold ${
                         isPaid
                           ? 'text-emerald-400 hover:text-emerald-300'
                           : overdue
@@ -302,19 +302,19 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                       title={isPaid ? 'Marcar como Pendente' : 'Marcar como Pago'}
                     >
                       {isPaid ? (
-                        <CheckCircle2 className="w-5 h-5 fill-emerald-500/20 text-emerald-400" />
+                        <CheckCircle2 className="w-6 h-6 sm:w-7 sm:h-7 fill-emerald-500/20 text-emerald-400" />
                       ) : (
-                        <div className="w-5 h-5 rounded-full border-2 border-slate-600 hover:border-amber-400 flex items-center justify-center" />
+                        <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-xl border-2 border-slate-600 hover:border-amber-400 flex items-center justify-center transition-colors" />
                       )}
                       <span className="md:hidden">
                         {isPaid ? 'Pago' : overdue ? 'Atrasado' : 'Pendente'}
                       </span>
                     </button>
 
-                    {/* Mobile Amount */}
+                    {/* Mobile Amount (Bigger) */}
                     <div className="md:hidden text-right">
                       <span
-                        className={`text-sm font-bold ${
+                        className={`text-base sm:text-lg font-black ${
                           isPaid ? 'text-emerald-400 line-through opacity-80' : 'text-white'
                         }`}
                       >
@@ -323,100 +323,82 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                     </div>
                   </div>
 
-                  {/* Description & Metadata */}
+                  {/* Description & Metadata (No installment clutter) */}
                   <div className="md:col-span-4 min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span
-                        className={`font-semibold text-xs sm:text-sm truncate ${
-                          isPaid ? 'text-slate-400 line-through' : 'text-slate-100'
+                        className={`font-bold text-sm sm:text-base truncate ${
+                          isPaid ? 'text-slate-400 line-through' : 'text-white'
                         }`}
                       >
                         {exp.description}
                       </span>
-
-                      {/* Type Badge */}
-                      {exp.type === 'installment' && exp.installmentDetails && (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px] font-bold">
-                          <Layers className="w-2.5 h-2.5" />
-                          <span>
-                            Parcela {exp.installmentDetails.installmentNumber}/
-                            {exp.installmentDetails.totalInstallments}
-                          </span>
-                        </span>
-                      )}
-
-                      {exp.type === 'recurring' && (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">
-                          <Repeat className="w-2.5 h-2.5" />
-                          <span>Fixa</span>
-                        </span>
-                      )}
                     </div>
 
                     {/* Payment Method / Notes / Paid At stamp */}
-                    <div className="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
+                    <div className="flex items-center gap-2 text-xs text-slate-400 mt-1">
                       <span className="flex items-center gap-1 text-slate-400">
-                        <CreditCard className="w-2.5 h-2.5" />
+                        <CreditCard className="w-3.5 h-3.5" />
                         {exp.paymentMethod}
                       </span>
                       {isPaid && exp.paidAt && (
-                        <span className="text-emerald-400 font-medium">
+                        <span className="text-emerald-400 font-semibold">
                           • Pago em {formatISODateToBR(exp.paidAt)}
                         </span>
                       )}
                       {exp.notes && (
-                        <span className="text-slate-500 truncate max-w-[140px] hidden sm:inline">
+                        <span className="text-slate-400 truncate max-w-[180px] hidden sm:inline">
                           • {exp.notes}
                         </span>
                       )}
                     </div>
                   </div>
 
-                  {/* Category */}
+                  {/* Category (Larger pill) */}
                   <div className="md:col-span-2 flex items-center">
                     <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium ${catColor.badge} border ${catColor.border}`}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold ${catColor.badge} border ${catColor.border}`}
                     >
                       <span
-                        className="w-1.5 h-1.5 rounded-full shrink-0"
+                        className="w-2 h-2 rounded-full shrink-0"
                         style={{ backgroundColor: catColor.hex }}
                       />
                       <span>{exp.category}</span>
                     </span>
                   </div>
 
-                  {/* Due Date */}
-                  <div className="md:col-span-2 text-xs">
-                    <div className="flex items-center gap-1">
-                      <Calendar className="w-3 h-3 text-slate-400 shrink-0" />
+                  {/* Due Date (Larger & clearer) */}
+                  <div className="md:col-span-2 text-xs sm:text-sm">
+                    <div className="flex items-center gap-1.5">
+                      <Calendar className="w-4 h-4 text-slate-400 shrink-0" />
                       <span
                         className={
                           overdue
-                            ? 'text-rose-400 font-bold'
+                            ? 'text-rose-400 font-extrabold'
                             : dueToday
-                            ? 'text-amber-400 font-bold'
-                            : 'text-slate-300'
+                            ? 'text-amber-400 font-extrabold'
+                            : 'text-slate-200 font-semibold'
                         }
                       >
                         {formatISODateToBR(exp.dueDate)}
                       </span>
                     </div>
                     {overdue && (
-                      <span className="text-[10px] text-rose-400 font-semibold block">
-                        Atrasada
+                      <span className="text-xs text-rose-400 font-bold block mt-0.5">
+                        ⚠️ Atrasada
                       </span>
                     )}
                     {dueToday && !isPaid && (
-                      <span className="text-[10px] text-amber-400 font-semibold block">
-                        Vence Hoje
+                      <span className="text-xs text-amber-400 font-bold block mt-0.5">
+                        ⚡ Vence Hoje
                       </span>
                     )}
                   </div>
 
-                  {/* Desktop Amount */}
+                  {/* Desktop Amount (Bigger, bolder) */}
                   <div className="hidden md:block md:col-span-2 text-right">
                     <span
-                      className={`text-sm font-bold tracking-tight ${
+                      className={`text-base sm:text-lg font-black tracking-tight ${
                         isPaid ? 'text-emerald-400' : 'text-white'
                       }`}
                     >
@@ -424,23 +406,23 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                     </span>
                   </div>
 
-                  {/* Action buttons (Edit & Delete) */}
-                  <div className="flex items-center justify-end gap-1 md:col-span-1">
+                  {/* Action buttons (Edit & Delete - Larger tap targets) */}
+                  <div className="flex items-center justify-end gap-1.5 md:col-span-1">
                     <button
                       type="button"
                       onClick={() => onEdit(exp)}
-                      className="p-1.5 rounded text-slate-400 hover:text-white hover:bg-slate-700/60 transition-colors"
+                      className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
                       title="Editar conta"
                     >
-                      <Edit2 className="w-3.5 h-3.5" />
+                      <Edit2 className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
                       onClick={() => onDelete(exp.id)}
-                      className="p-1.5 rounded text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                      className="p-2 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 transition-colors"
                       title="Excluir conta"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 </div>

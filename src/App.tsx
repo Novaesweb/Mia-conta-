@@ -62,15 +62,11 @@ import {
   saveSession,
 } from './lib/accountRequests';
 import { PinLockScreen } from './components/PinLockScreen';
-import { MotivationalTicker } from './components/MotivationalTicker';
 import { MonthNavigator } from './components/MonthNavigator';
 import { IndicatorsCards } from './components/IndicatorsCards';
 import { ExpenseList } from './components/ExpenseList';
 import { ExpenseModal } from './components/ExpenseModal';
-import { InstallmentsPanel } from './components/InstallmentsPanel';
-import { RecurringPanel } from './components/RecurringPanel';
 import { CalendarView } from './components/CalendarView';
-import { ReportsView } from './components/ReportsView';
 import { SettingsModal } from './components/SettingsModal';
 import { ApprovalPanelModal } from './components/ApprovalPanelModal';
 import { DueRemindersModal } from './components/DueRemindersModal';
@@ -1196,18 +1192,13 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-2.5 sm:px-5 py-2.5 space-y-2.5 sm:space-y-3">
-        {/* 1. Motivational & Impact Banner (rotates every 1 minute) */}
-        {settings.showMotivationalBanner && (
-          <MotivationalTicker intervalSeconds={settings.phraseIntervalSeconds || 60} />
-        )}
-
-        {/* 1.1 Upcoming 3-Days Due Alert Banner */}
+      {/* Main Content Area (Spacious, Robust & Large) */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 space-y-4 sm:space-y-6">
+        {/* 1. Upcoming 3-Days Due Alert Banner (if any) */}
         {remindersData.dueIn3Days.length > 0 && (
-          <div className="p-2 sm:p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-2 text-xs animate-in fade-in">
-            <div className="flex items-center gap-2 text-amber-300">
-              <span className="p-1 rounded-lg bg-amber-500/20 text-amber-400 font-bold shrink-0">⏰</span>
+          <div className="p-3 sm:p-4 rounded-2xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-between gap-3 text-sm animate-in fade-in shadow-md">
+            <div className="flex items-center gap-2.5 text-amber-200">
+              <span className="p-2 rounded-xl bg-amber-500/20 text-amber-400 font-bold shrink-0 text-base">⏰</span>
               <span>
                 <strong>{remindersData.dueIn3Days.length} conta{remindersData.dueIn3Days.length > 1 ? 's' : ''}</strong> com vencimento em <strong>3 dias</strong> ({remindersData.dueIn3Days.map((e) => e.description).slice(0, 2).join(', ')}{remindersData.dueIn3Days.length > 2 ? '...' : ''})
               </span>
@@ -1215,14 +1206,14 @@ export default function App() {
             <button
               type="button"
               onClick={() => setIsRemindersModalOpen(true)}
-              className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] whitespace-nowrap shadow-sm active:scale-95 transition-all"
+              className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm whitespace-nowrap shadow-md active:scale-95 transition-all"
             >
               Ver Lembretes
             </button>
           </div>
         )}
 
-        {/* 2. Month Navigator (Past/Future, Selectors, Current Month) */}
+        {/* 2. Month Navigator (Robust & Prominent) */}
         <MonthNavigator
           currentMonthKey={currentMonthKey}
           onMonthChange={handleMonthChange}
@@ -1230,84 +1221,45 @@ export default function App() {
           overdueCount={monthExpenses.filter((e) => e.status === 'pending').length}
         />
 
-        {/* 3. Real-time Indicators (Total, Pago, Pendente, Vencidas) */}
+        {/* 3. Barra de Total de Despesas (Robusta, Grande e Completa) */}
         <IndicatorsCards
           expenses={monthExpenses}
           monthlyIncome={settings.monthlyIncome}
           onUpdateIncome={handleUpdateIncome}
         />
 
-        {/* 4. Navigation View Tabs (Overview, Meus Parcelamentos, Contas Fixas, Calendário, Relatórios) */}
-        <div className="flex items-center border-b border-slate-800/80 gap-1 overflow-x-auto no-scrollbar pt-0.5 text-xs font-semibold">
+        {/* 4. Selector Principal: Destaque do Mês ou Calendário (Visual Robusto e Limpo) */}
+        <div className="flex items-center justify-center sm:justify-start gap-3 pt-2">
           <button
             type="button"
             onClick={() => setActiveTab('overview')}
-            className={`py-1.5 px-2.5 rounded-t-lg flex items-center gap-1.5 border-b-2 transition-all whitespace-nowrap ${
+            className={`flex-1 sm:flex-none py-3.5 px-6 sm:px-8 rounded-2xl flex items-center justify-center gap-3 font-black text-sm sm:text-base transition-all shadow-md active:scale-95 ${
               activeTab === 'overview'
-                ? 'border-indigo-500 text-indigo-400 bg-slate-900/60'
-                : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/30'
+                ? 'bg-gradient-to-r from-indigo-600 to-indigo-500 text-white shadow-indigo-600/30 ring-2 ring-indigo-400/50'
+                : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800/80'
             }`}
           >
-            <Wallet className="w-3.5 h-3.5" />
-            <span>Despesas do Mês ({monthExpenses.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('installments')}
-            className={`py-2 px-3 rounded-t-lg flex items-center gap-2 border-b-2 transition-all whitespace-nowrap ${
-              activeTab === 'installments'
-                ? 'border-indigo-500 text-indigo-400 bg-slate-900/60'
-                : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/30'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>Meus Parcelamentos ({installmentGroups.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('recurring')}
-            className={`py-2 px-3 rounded-t-lg flex items-center gap-2 border-b-2 transition-all whitespace-nowrap ${
-              activeTab === 'recurring'
-                ? 'border-indigo-500 text-indigo-400 bg-slate-900/60'
-                : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/30'
-            }`}
-          >
-            <Repeat className="w-3.5 h-3.5" />
-            <span>Contas Fixas ({recurringTemplates.length})</span>
+            <Wallet className="w-5 h-5 sm:w-6 sm:h-6" />
+            <span>Destaque do Mês ({monthExpenses.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('calendar')}
-            className={`py-2 px-3 rounded-t-lg flex items-center gap-2 border-b-2 transition-all whitespace-nowrap ${
+            className={`flex-1 sm:flex-none py-3.5 px-6 sm:px-8 rounded-2xl flex items-center justify-center gap-3 font-black text-sm sm:text-base transition-all shadow-md active:scale-95 ${
               activeTab === 'calendar'
-                ? 'border-indigo-500 text-indigo-400 bg-slate-900/60'
-                : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/30'
+                ? 'bg-gradient-to-r from-indigo-600 to-indigo-500 text-white shadow-indigo-600/30 ring-2 ring-indigo-400/50'
+                : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800/80'
             }`}
           >
-            <Calendar className="w-3.5 h-3.5" />
+            <Calendar className="w-5 h-5 sm:w-6 sm:h-6" />
             <span>Calendário de Vencimentos</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('reports')}
-            className={`py-2 px-3 rounded-t-lg flex items-center gap-2 border-b-2 transition-all whitespace-nowrap ${
-              activeTab === 'reports'
-                ? 'border-indigo-500 text-indigo-400 bg-slate-900/60'
-                : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/30'
-            }`}
-          >
-            <BarChart3 className="w-3.5 h-3.5" />
-            <span>Relatórios & Gráficos</span>
           </button>
         </div>
 
-        {/* 5. Tab Content Views */}
+        {/* 5. Conteúdo Selecionado: Dívidas do Mês ou Calendário */}
         <div className="pt-1">
-          {activeTab === 'overview' && (
+          {activeTab === 'overview' ? (
             <ExpenseList
               expenses={monthExpenses}
               currentMonthKey={currentMonthKey}
@@ -1324,107 +1276,50 @@ export default function App() {
               }}
               onExportCSV={handleExportCSV}
             />
-          )}
-
-          {activeTab === 'installments' && (
-            <InstallmentsPanel
-              groups={installmentGroups}
-              expenses={expenses}
-              onAdvanceInstallment={handleAdvanceInstallment}
-              onPayOffAllInstallments={handlePayOffAllInstallments}
-              onDeleteGroup={handleDeleteGroup}
-              onOpenNewModal={() => {
-                setEditingExpense(null);
-                setIsExpenseModalOpen(true);
-              }}
-            />
-          )}
-
-          {activeTab === 'recurring' && (
-            <RecurringPanel
-              templates={recurringTemplates}
-              onToggleActive={handleToggleRecurringActive}
-              onDeleteTemplate={handleDeleteRecurringTemplate}
-              onOpenNewModal={() => {
-                setEditingExpense(null);
-                setIsExpenseModalOpen(true);
-              }}
-              onSyncForMonth={handleSyncRecurring}
-            />
-          )}
-
-          {activeTab === 'calendar' && (
+          ) : (
             <CalendarView
               currentMonthKey={currentMonthKey}
               expenses={expenses}
               onToggleStatus={handleToggleStatus}
             />
           )}
-
-          {activeTab === 'reports' && (
-            <ReportsView
-              expenses={expenses}
-              currentMonthKey={currentMonthKey}
-            />
-          )}
         </div>
       </main>
 
-      {/* Mobile Bottom Navigation Bar */}
-      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 border-t border-slate-800 backdrop-blur-lg px-1.5 py-1 flex items-center justify-around text-[10px] font-medium text-slate-400 shadow-xl">
+      {/* Mobile Bottom Navigation Bar (Clean & Focused on Destaque & Calendário) */}
+      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 border-t border-slate-800/80 backdrop-blur-lg px-4 py-2 flex items-center justify-around shadow-2xl">
         <button
           type="button"
           onClick={() => setActiveTab('overview')}
-          className={`flex flex-col items-center py-1 px-2 rounded-lg transition-colors ${
-            activeTab === 'overview' ? 'text-indigo-400 font-bold' : 'hover:text-slate-200'
+          className={`flex flex-col items-center py-1.5 px-3 rounded-xl transition-all ${
+            activeTab === 'overview' ? 'text-indigo-400 font-bold scale-105' : 'text-slate-400'
           }`}
         >
-          <Wallet className="w-4 h-4 mb-0.5" />
-          <span>Despesas</span>
+          <Wallet className="w-5 h-5 mb-0.5" />
+          <span className="text-xs font-semibold">Destaque</span>
         </button>
 
         <button
           type="button"
-          onClick={() => setActiveTab('installments')}
-          className={`flex flex-col items-center py-1 px-2 rounded-lg transition-colors ${
-            activeTab === 'installments' ? 'text-indigo-400 font-bold' : 'hover:text-slate-200'
-          }`}
+          onClick={() => {
+            setEditingExpense(null);
+            setIsExpenseModalOpen(true);
+          }}
+          className="flex items-center gap-1 py-2 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-lg shadow-indigo-600/30 active:scale-95 transition-all"
         >
-          <Layers className="w-4 h-4 mb-0.5" />
-          <span>Parcelas</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('recurring')}
-          className={`flex flex-col items-center py-1 px-2 rounded-lg transition-colors ${
-            activeTab === 'recurring' ? 'text-indigo-400 font-bold' : 'hover:text-slate-200'
-          }`}
-        >
-          <Repeat className="w-4 h-4 mb-0.5" />
-          <span>Fixas</span>
+          <Plus className="w-4 h-4" />
+          <span>Nova Conta</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('calendar')}
-          className={`flex flex-col items-center py-1 px-2 rounded-lg transition-colors ${
-            activeTab === 'calendar' ? 'text-indigo-400 font-bold' : 'hover:text-slate-200'
+          className={`flex flex-col items-center py-1.5 px-3 rounded-xl transition-all ${
+            activeTab === 'calendar' ? 'text-indigo-400 font-bold scale-105' : 'text-slate-400'
           }`}
         >
-          <Calendar className="w-4 h-4 mb-0.5" />
-          <span>Calendário</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('reports')}
-          className={`flex flex-col items-center py-1 px-2 rounded-lg transition-colors ${
-            activeTab === 'reports' ? 'text-indigo-400 font-bold' : 'hover:text-slate-200'
-          }`}
-        >
-          <BarChart3 className="w-4 h-4 mb-0.5" />
-          <span>Relatórios</span>
+          <Calendar className="w-5 h-5 mb-0.5" />
+          <span className="text-xs font-semibold">Calendário</span>
         </button>
       </nav>
 

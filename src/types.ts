@@ -87,7 +87,7 @@ export interface UserFinancialSettings {
   showMotivationalBanner: boolean;
 }
 
-export type ViewTab = 'overview' | 'installments' | 'recurring' | 'calendar' | 'reports';
+export type ViewTab = 'overview' | 'calendar';
 
 export type FilterStatus = 'all' | 'pending' | 'paid' | 'overdue';
 

@@ -278,8 +278,8 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
 
       <div className="relative w-full max-w-sm flex flex-col items-center text-center my-auto py-4">
         {/* Brand Logo Image */}
-        <div className="relative mb-3 animate-in zoom-in-90 duration-300">
-          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden p-0.5 bg-gradient-to-tr from-indigo-500 via-emerald-400 to-amber-300 shadow-2xl shadow-indigo-600/30">
+        <div className="relative mb-3.5 animate-in zoom-in-90 duration-300">
+          <div className="w-20 h-20 sm:w-22 sm:h-22 rounded-2xl overflow-hidden p-0.5 bg-gradient-to-tr from-indigo-500 via-emerald-400 to-teal-400 shadow-xl shadow-indigo-500/20">
             <img
               src="/app-logo.jpg"
               alt="Contas em Dia Logo"
