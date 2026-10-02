@@ -448,3 +448,40 @@ export function saveSession(session: SavedSession): void {
     // ignore
   }
 }
+
+// Admin resets any user's 6-digit PIN directly from the admin panel
+export async function adminResetUserPin(
+  userId: string,
+  newPin: string
+): Promise<{ success: boolean; message: string }> {
+  try {
+    const trimmedPin = newPin.trim();
+    if (trimmedPin.length !== 6 || !/^\d{6}$/.test(trimmedPin)) {
+      return { success: false, message: 'O código deve ter exatamente 6 números.' };
+    }
+    await ensureAppAuthenticated();
+    const newHash = await hashPassword(trimmedPin);
+
+    await updateDoc(doc(db, 'account_requests', userId), {
+      passwordHash: newHash,
+      updatedAt: new Date().toISOString(),
+    });
+
+    const cached = loadCachedAccountRequests();
+    const updated = cached.map((r) =>
+      r.id === userId ? { ...r, passwordHash: newHash } : r
+    );
+    saveCachedAccountRequests(updated);
+
+    return {
+      success: true,
+      message: 'Código de 6 dígitos redefinido com sucesso pelo Administrador!',
+    };
+  } catch (err) {
+    console.error('Error resetting user pin by admin:', err);
+    return {
+      success: false,
+      message: 'Erro ao atualizar código de acesso no servidor.',
+    };
+  }
+}

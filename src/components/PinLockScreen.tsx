@@ -15,6 +15,7 @@ import {
   Smartphone,
   Fingerprint,
   Terminal,
+  X,
 } from 'lucide-react';
 import { setSessionUnlocked } from '../lib/pinAuth';
 import {
@@ -83,6 +84,11 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
   const [regPin, setRegPin] = useState('');
   const [regConfirmPin, setRegConfirmPin] = useState('');
   const [isRegistering, setIsRegistering] = useState(false);
+
+  // Forgot Password / Recovery State
+  const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
+  const [forgotName, setForgotName] = useState('');
+  const [forgotPhone, setForgotPhone] = useState('');
 
   // Success state after submitting registration
   const [regSuccessData, setRegSuccessData] = useState<{
@@ -592,6 +598,16 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
               <span>🔐 Entrar com digital</span>
             </button>
 
+            {/* 🔑 Forgot 6-digit PIN button */}
+            <button
+              type="button"
+              onClick={() => setIsForgotModalOpen(true)}
+              className="text-[11px] font-semibold text-[#6332ec] hover:text-[#4d16c9] hover:underline flex items-center justify-center gap-1 py-0.5 cursor-pointer mb-1"
+            >
+              <KeyRound className="w-3.5 h-3.5" />
+              <span>Esqueceu seu código de 6 dígitos?</span>
+            </button>
+
             {/* Divider: "ou" */}
             <div className="flex items-center gap-2.5 w-full mb-1.5">
               <div className="h-px bg-purple-200/80 flex-1" />
@@ -901,6 +917,91 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                 className="w-full py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
               >
                 Entendido, vou aguardar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* MODAL: RECUPERAR SENHA / ESQUECEU O CÓDIGO DE 6 DÍGITOS        */}
+      {/* ============================================================== */}
+      {isForgotModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 animate-in fade-in">
+          <div className="bg-white border border-purple-100 rounded-3xl w-full max-w-[340px] p-4 text-center shadow-2xl shadow-purple-950/20 space-y-3">
+            <div className="flex items-center justify-between pb-1 border-b border-slate-100">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                <KeyRound className="w-4 h-4 text-[#6332ec]" />
+                <span>Recuperar Código de Acesso</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsForgotModalOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="w-11 h-11 rounded-2xl bg-purple-50 text-[#6332ec] border border-purple-200/80 flex items-center justify-center mx-auto shadow-2xs">
+              <KeyRound className="w-6 h-6" />
+            </div>
+
+            <div>
+              <h3 className="text-sm font-black text-slate-900">Esqueceu sua senha?</h3>
+              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                O administrador <strong className="text-slate-900">Lucas</strong> pode redefinir o seu código de 6 dígitos diretamente pelo <strong className="text-[#6332ec]">Painel de Administrador</strong>.
+              </p>
+            </div>
+
+            <div className="space-y-2 text-left">
+              <div>
+                <label className="block text-[10px] font-bold text-slate-700 mb-0.5">
+                  Seu Nome
+                </label>
+                <input
+                  type="text"
+                  value={forgotName}
+                  onChange={(e) => setForgotName(e.target.value)}
+                  placeholder="Digite seu nome"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#6332ec]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-700 mb-0.5">
+                  Seu WhatsApp
+                </label>
+                <input
+                  type="tel"
+                  value={forgotPhone ? formatPhoneDisplay(forgotPhone) : ''}
+                  onChange={(e) => setForgotPhone(cleanPhoneNumber(e.target.value).slice(0, 11))}
+                  placeholder="(11) 98765-4321"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#6332ec]"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5 pt-1">
+              <a
+                href={getWhatsAppDirectLink(
+                  forgotPhone || '5511999999999',
+                  `Olá, Lucas! Esqueci meu código de 6 dígitos de acesso ao app Contas em Dia. Meu nome é ${forgotName.trim() || 'Usuário'}${forgotPhone ? ` e meu WhatsApp cadastrado é ${formatPhoneDisplay(forgotPhone)}` : ''}. Você poderia trocar meu código pelo seu Painel de Administrador, por favor?`
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20 transition-all cursor-pointer active:scale-95"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>Pedir Nova Senha com Lucas no WhatsApp</span>
+              </a>
+
+              <button
+                type="button"
+                onClick={() => setIsForgotModalOpen(false)}
+                className="w-full py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Voltar
               </button>
             </div>
           </div>
