@@ -14,6 +14,7 @@ import {
   ArrowLeft,
   Smartphone,
   Fingerprint,
+  Terminal,
 } from 'lucide-react';
 import { setSessionUnlocked } from '../lib/pinAuth';
 import {
@@ -32,7 +33,9 @@ import {
   authenticateWithBiometrics,
   isBiometricsPromptDismissed,
 } from '../lib/biometrics';
+import { logAppError, ERROR_CODES } from '../lib/errorLogger';
 import { BiometricsActivationModal } from './BiometricsActivationModal';
+import { ErrorLogModal } from './ErrorLogModal';
 import { usePWAInstall } from '../lib/usePWAInstall';
 import { PWAInstallModal } from './PWAInstallModal';
 import appLogoImg from '../assets/app-logo.png';
@@ -66,6 +69,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
 
   // PWA Install State & Modal
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
+  const [isErrorLogOpen, setIsErrorLogOpen] = useState(false);
   const { isInstallable, install } = usePWAInstall();
 
   // Auto-subscribe to Firestore on Login Screen
@@ -180,27 +184,44 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
         // Handle unsuccessful attempts
         setIsPinError(true);
         if (result.reason === 'pending') {
-          setPinErrorMessage('Cadastro aguardando aprovação');
+          logAppError(
+            ERROR_CODES.AUTH_PENDING_APPROVAL,
+            'Cadastro aguardando aprovação do administrador',
+            { user: result.user }
+          );
+          setPinErrorMessage('[ERR-AUTH-002] Cadastro aguardando aprovação. Chame a TI.');
           setPendingAccountInfo({
             name: result.user?.name || 'Usuário',
             whatsapp: result.user?.whatsapp || '',
           });
         } else if (result.reason === 'rejected') {
-          setPinErrorMessage('Cadastro não aprovado pelo administrador');
-          toast.error('Este cadastro foi recusado ou suspenso pelo administrador.', {
-            duration: 5000,
-          });
+          logAppError(
+            ERROR_CODES.AUTH_REJECTED,
+            'Cadastro recusado pelo administrador',
+            { user: result.user }
+          );
+          setPinErrorMessage('[ERR-AUTH-003] Cadastro recusado. Chame a TI.');
+          toast.error(
+            '[ERR-AUTH-003] Este cadastro foi recusado ou suspenso pelo administrador. Chame a equipe de TI.',
+            { duration: 6000 }
+          );
         } else {
-          setPinErrorMessage('Código incorreto ou não cadastrado');
+          logAppError(
+            ERROR_CODES.AUTH_INVALID_PIN,
+            'Tentativa de acesso com código de 6 dígitos não reconhecido',
+            { digitsEntered: '******' }
+          );
+          setPinErrorMessage('[ERR-AUTH-001] Código incorreto. Chame a TI se esqueceu.');
         }
 
         setTimeout(() => {
           setPin('');
           setIsPinError(false);
         }, 1200);
-      } catch {
+      } catch (err: unknown) {
+        logAppError(ERROR_CODES.NET_OFFLINE, 'Falha de conexão ao verificar PIN', err);
         setIsPinError(true);
-        setPinErrorMessage('Erro de conexão ao verificar');
+        setPinErrorMessage('[ERR-NET-001] Erro de conexão. Chame a TI.');
         setTimeout(() => {
           setPin('');
           setIsPinError(false);
@@ -222,10 +243,17 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
     try {
       const bioEnabled = isBiometricsEnabled();
       if (!bioEnabled) {
-        toast('Digite seu código de 6 dígitos uma vez para ativar a biometria nas próximas.', {
-          icon: '👆',
-          duration: 4000,
-        });
+        logAppError(
+          ERROR_CODES.BIO_UNSUPPORTED,
+          'Tentativa de biometria sem cadastro prévio'
+        );
+        toast(
+          '[ERR-BIO-001] Digite seu código de 6 dígitos uma vez para ativar a biometria nas próximas vezes.',
+          {
+            icon: '👆',
+            duration: 4500,
+          }
+        );
         setIsVerifying(false);
         return;
       }
@@ -237,10 +265,12 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
       }
 
       if (res.error) {
-        toast.error(res.error, { duration: 3500 });
+        logAppError(ERROR_CODES.BIO_FAILED, 'Falha na verificação biométrica', res.error);
+        toast.error(`[ERR-BIO-003] ${res.error} (Se persistir, chame a TI)`, { duration: 4500 });
       }
-    } catch {
-      toast.error('Biometria não disponível no momento. Use seu código de 6 dígitos.');
+    } catch (err: unknown) {
+      logAppError(ERROR_CODES.SYS_UNEXPECTED, 'Exceção inesperada na biometria', err);
+      toast.error('[ERR-SYS-999] Falha no leitor biométrico. Use seu código de 6 dígitos ou chame a TI.');
     } finally {
       setIsVerifying(false);
     }
@@ -585,6 +615,19 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                 <Smartphone className="w-3.5 h-3.5 text-[#6332ec]" />
                 <span>Baixar / Instalar Aplicativo no Celular</span>
               </button>
+
+              {/* Discreet TI & Error Log Diagnostics Link */}
+              <div className="pt-0.5 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setIsErrorLogOpen(true)}
+                  className="text-[10px] text-slate-400 hover:text-[#6332ec] flex items-center gap-1 transition-colors cursor-pointer py-0.5 px-2 rounded-lg hover:bg-purple-50/80 font-medium"
+                  title="Ver relatório de erros e diagnósticos para a equipe de TI"
+                >
+                  <Terminal className="w-3 h-3" />
+                  <span>Central de Erros / Suporte TI</span>
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -851,6 +894,12 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
       <PWAInstallModal
         isOpen={isInstallModalOpen}
         onClose={() => setIsInstallModalOpen(false)}
+      />
+
+      {/* Error & TI Diagnostic Logs Modal */}
+      <ErrorLogModal
+        isOpen={isErrorLogOpen}
+        onClose={() => setIsErrorLogOpen(false)}
       />
     </div>
   );

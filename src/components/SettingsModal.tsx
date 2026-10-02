@@ -18,10 +18,12 @@ import {
   Clock,
   Smile,
   Fingerprint,
+  Terminal,
 } from 'lucide-react';
 import { UserFinancialSettings } from '../types';
 import { ChangePinModal } from './ChangePinModal';
 import { PWAInstallModal } from './PWAInstallModal';
+import { ErrorLogModal } from './ErrorLogModal';
 import { usePWAInstall } from '../lib/usePWAInstall';
 import {
   isBiometricsSupported,
@@ -70,6 +72,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [confirmClear, setConfirmClear] = useState(false);
   const [isChangePinOpen, setIsChangePinOpen] = useState(false);
   const [isPWAInstallOpen, setIsPWAInstallOpen] = useState(false);
+  const [isErrorLogOpen, setIsErrorLogOpen] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [notifStatus, setNotifStatus] = useState<string>(() => getNotificationPermissionStatus());
 
@@ -397,6 +400,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </span>
               </button>
             )}
+
+            {/* Central de Erros & Diagnóstico TI */}
+            <button
+              type="button"
+              onClick={() => setIsErrorLogOpen(true)}
+              className="w-full p-2.5 rounded-lg bg-purple-950/40 hover:bg-purple-900/50 text-purple-200 border border-purple-800/50 text-xs font-medium flex items-center justify-between transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-2">
+                <Terminal className="w-3.5 h-3.5 text-purple-400" />
+                <span>Central de Erros & Diagnóstico TI</span>
+              </div>
+              <span className="text-[10px] text-purple-300 bg-purple-900/60 px-2 py-0.5 rounded-full font-mono font-bold">
+                Logs & Suporte
+              </span>
+            </button>
           </div>
 
           {/* Firebase Cloud Sync Section */}
@@ -510,6 +528,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       <PWAInstallModal
         isOpen={isPWAInstallOpen}
         onClose={() => setIsPWAInstallOpen(false)}
+      />
+
+      {/* Central de Erros & Diagnóstico TI */}
+      <ErrorLogModal
+        isOpen={isErrorLogOpen}
+        onClose={() => setIsErrorLogOpen(false)}
       />
     </div>
   );
