@@ -15,7 +15,7 @@
 }
 
 body {
-  @apply font-sans bg-[#050a1e] text-slate-100 antialiased;
+  @apply font-sans bg-[#f6f7fb] text-slate-800 antialiased;
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
   padding-left: env(safe-area-inset-left, 0px);

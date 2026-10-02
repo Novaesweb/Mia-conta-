@@ -271,15 +271,15 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col items-center justify-center p-3 sm:p-4 selection:bg-transparent overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-[#070313] flex flex-col items-center justify-center p-3 sm:p-4 selection:bg-transparent overflow-y-auto">
       {/* Background glow effects */}
-      <div className="fixed top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="fixed bottom-1/4 left-1/2 -translate-x-1/2 translate-y-1/2 w-80 h-80 bg-emerald-600/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="fixed top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-purple-600/15 rounded-full blur-3xl pointer-events-none" />
+      <div className="fixed bottom-1/4 left-1/2 -translate-x-1/2 translate-y-1/2 w-80 h-80 bg-[#6332ec]/15 rounded-full blur-3xl pointer-events-none" />
 
       <div className="relative w-full max-w-sm flex flex-col items-center text-center my-auto py-4">
         {/* Brand Logo Image */}
         <div className="relative mb-3.5 animate-in zoom-in-90 duration-300">
-          <div className="w-20 h-20 sm:w-22 sm:h-22 rounded-2xl overflow-hidden p-0.5 bg-gradient-to-tr from-indigo-500 via-emerald-400 to-teal-400 shadow-xl shadow-indigo-500/20">
+          <div className="w-20 h-20 sm:w-22 sm:h-22 rounded-2xl overflow-hidden p-0.5 bg-gradient-to-tr from-[#6833e4] via-purple-500 to-indigo-400 shadow-xl shadow-purple-500/25">
             <img
               src="/app-logo.jpg"
               alt="Contas em Dia Logo"
@@ -287,11 +287,11 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
               className="w-full h-full object-cover rounded-[14px]"
             />
           </div>
-          <div className="absolute -bottom-1 -right-1 p-1.5 bg-slate-950 border border-slate-800 rounded-full shadow-md">
+          <div className="absolute -bottom-1 -right-1 p-1.5 bg-[#070313] border border-purple-900/60 rounded-full shadow-md">
             {viewMode === 'register' ? (
               <UserPlus className="w-3.5 h-3.5 text-emerald-400" />
             ) : (
-              <Lock className="w-3.5 h-3.5 text-indigo-400" />
+              <Lock className="w-3.5 h-3.5 text-purple-400" />
             )}
           </div>
         </div>

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   X,
   Settings,
@@ -14,11 +14,22 @@ import {
   CloudCheck,
   Smartphone,
   Sparkles,
+  Bell,
+  Clock,
+  Smile,
 } from 'lucide-react';
 import { UserFinancialSettings } from '../types';
 import { ChangePinModal } from './ChangePinModal';
 import { PWAInstallModal } from './PWAInstallModal';
 import { usePWAInstall } from '../lib/usePWAInstall';
+import {
+  requestBrowserNotificationPermission,
+  getNotificationPermissionStatus,
+  notifyFunnyOrMotivationalPhrase,
+  sendBrowserNotification,
+  playNotificationSound,
+} from '../lib/notifications';
+import toast from 'react-hot-toast';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -54,6 +65,37 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [isChangePinOpen, setIsChangePinOpen] = useState(false);
   const [isPWAInstallOpen, setIsPWAInstallOpen] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [notifStatus, setNotifStatus] = useState<string>(() => getNotificationPermissionStatus());
+
+  useEffect(() => {
+    if (isOpen) {
+      setNotifStatus(getNotificationPermissionStatus());
+    }
+  }, [isOpen]);
+
+  const handleRequestNotif = async () => {
+    const res = await requestBrowserNotificationPermission();
+    setNotifStatus(res);
+    if (res === 'granted') {
+      toast.success('Notificações ativadas no dispositivo!', { icon: '🔔' });
+    } else {
+      toast.error('Permissão de notificação negada ou bloqueada no navegador.');
+    }
+  };
+
+  const handleTest3Days = () => {
+    sendBrowserNotification('⏰ Falta 3 dias para vencer: Conta de Teste', {
+      body: 'A conta "Exemplo de Parcela" de R$ 120,00 vence em 3 dias. Toque para conferir no Contas em Dia!',
+      tag: `test-3days-${Date.now()}`,
+    });
+    playNotificationSound('alert');
+    toast('Notificação de 3 dias enviada para teste!', { icon: '⏰' });
+  };
+
+  const handleTestPhrase = () => {
+    const text = notifyFunnyOrMotivationalPhrase();
+    toast(text, { icon: '😂' });
+  };
 
   const { isInstalled, isInstallable } = usePWAInstall();
 
@@ -205,6 +247,66 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               Salvar Preferências
             </button>
           </form>
+
+          {/* Notifications & Reminders Section */}
+          <div className="pt-3 border-t border-slate-800 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-bold text-slate-300 flex items-center gap-1.5 uppercase tracking-wider">
+                <Bell className="w-3.5 h-3.5 text-purple-400" />
+                <span>Notificações & Lembretes no Celular</span>
+              </h4>
+              <span
+                className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
+                  notifStatus === 'granted'
+                    ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                    : notifStatus === 'denied'
+                    ? 'bg-rose-500/20 text-rose-400 border-rose-500/30'
+                    : 'bg-amber-500/20 text-amber-400 border-amber-500/30'
+                }`}
+              >
+                {notifStatus === 'granted'
+                  ? 'Ativadas'
+                  : notifStatus === 'denied'
+                  ? 'Bloqueadas'
+                  : 'Pendente'}
+              </span>
+            </div>
+
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              Receba avisos automáticos 3 dias antes de vencer qualquer conta, confirmação ao pagar e frases bem-humoradas ou motivacionais (mesmo com o aplicativo desligado através do Service Worker).
+            </p>
+
+            {notifStatus !== 'granted' && (
+              <button
+                type="button"
+                onClick={handleRequestNotif}
+                className="w-full py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-purple-600/30 active:scale-95 transition-all"
+              >
+                <Bell className="w-3.5 h-3.5" />
+                <span>Ativar Notificações no Dispositivo</span>
+              </button>
+            )}
+
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={handleTest3Days}
+                className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition-all"
+              >
+                <Clock className="w-3.5 h-3.5 text-amber-400" />
+                <span>Testar Aviso 3 Dias</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleTestPhrase}
+                className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition-all"
+              >
+                <Smile className="w-3.5 h-3.5 text-purple-400" />
+                <span>Testar Frase do Dia</span>
+              </button>
+            </div>
+          </div>
 
           {/* Security & Access PIN Section */}
           <div className="pt-3 border-t border-slate-800 space-y-2">

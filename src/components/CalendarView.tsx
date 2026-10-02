@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, CheckCircle2, Clock, AlertTriangle, X } from 'lucide-react';
+import { Calendar as CalendarIcon, CheckCircle2, Clock, AlertTriangle, X } from 'lucide-react';
 import { Expense } from '../types';
 import { formatBRL, formatISODateToBR, isOverdue, isDueToday, CATEGORY_COLORS } from '../lib/constants';
 
@@ -36,15 +36,26 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   }
 
   const selectedDayExpenses = selectedDayDate ? expensesByDate[selectedDayDate] || [] : [];
-
   const weekDayLabels = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {/* Calendar Grid Container */}
-      <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-sm">
+      <div className="bg-white rounded-[28px] p-5 sm:p-6 shadow-sm border border-slate-100/90">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-xl bg-purple-100 text-[#6332ec] flex items-center justify-center font-bold">
+              <CalendarIcon className="w-4 h-4 text-[#6332ec]" />
+            </div>
+            <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
+              Calendário de Vencimentos
+            </h3>
+          </div>
+          <span className="text-xs font-semibold text-slate-400">Toque no dia para ver contas</span>
+        </div>
+
         {/* Days of week header */}
-        <div className="grid grid-cols-7 gap-1 sm:gap-2 mb-2 text-center text-xs font-semibold text-slate-400">
+        <div className="grid grid-cols-7 gap-1.5 sm:gap-2 mb-2 text-center text-xs font-bold text-slate-400">
           {weekDayLabels.map((wd) => (
             <div key={wd} className="py-1">
               {wd}
@@ -58,7 +69,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           {Array.from({ length: firstDayOfWeek }).map((_, i) => (
             <div
               key={`empty-${i}`}
-              className="min-h-[75px] sm:min-h-[100px] rounded-2xl bg-slate-950/20 border border-slate-800/40 opacity-30"
+              className="min-h-[70px] sm:min-h-[90px] rounded-2xl bg-slate-50/60 border border-slate-100 opacity-40"
             />
           ))}
 
@@ -80,16 +91,16 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               <div
                 key={dateStr}
                 onClick={() => dayExpenses.length > 0 && setSelectedDayDate(dateStr)}
-                className={`min-h-[75px] sm:min-h-[100px] p-2 sm:p-2.5 rounded-2xl border transition-all flex flex-col justify-between ${
+                className={`min-h-[70px] sm:min-h-[90px] p-2 rounded-2xl border transition-all flex flex-col justify-between ${
                   dayExpenses.length > 0 ? 'cursor-pointer' : ''
                 } ${
                   isSelected
-                    ? 'ring-2 ring-indigo-500 bg-indigo-950/40 border-indigo-500/60 shadow-lg shadow-indigo-500/20 scale-[1.02]'
+                    ? 'ring-2 ring-[#6332ec] bg-purple-50 border-[#6332ec] shadow-md shadow-purple-600/10 scale-[1.02]'
                     : isToday
-                    ? 'border-indigo-500/50 bg-indigo-950/20'
+                    ? 'border-purple-300 bg-purple-50/40'
                     : dayExpenses.length > 0
-                    ? 'bg-slate-800/60 hover:bg-slate-800/90 border-slate-700/80'
-                    : 'bg-slate-950/40 border-slate-800/50 text-slate-500'
+                    ? 'bg-slate-50/80 hover:bg-purple-50/50 border-slate-200'
+                    : 'bg-white border-slate-100 text-slate-400'
                 }`}
               >
                 {/* Day Header */}
@@ -97,15 +108,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   <span
                     className={`text-xs sm:text-sm font-black ${
                       isToday
-                        ? 'w-6 h-6 sm:w-7 sm:h-7 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-md'
-                        : 'text-slate-200'
+                        ? 'w-6 h-6 rounded-full bg-[#6332ec] text-white flex items-center justify-center shadow-sm'
+                        : 'text-slate-800'
                     }`}
                   >
                     {dayNum}
                   </span>
 
                   {dayExpenses.length > 0 && (
-                    <span className="text-[10px] sm:text-xs px-1.5 py-0.5 rounded-lg font-bold bg-slate-900 border border-slate-700 text-slate-300">
+                    <span className="text-[10px] px-1.5 py-0.2 rounded-md font-bold bg-white border border-slate-200 text-purple-700 shadow-2xs">
                       {dayExpenses.length}
                     </span>
                   )}
@@ -113,29 +124,29 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
                 {/* Day Indicators */}
                 {dayExpenses.length > 0 && (
-                  <div className="mt-1 space-y-1">
+                  <div className="mt-1 space-y-0.5">
                     <div
-                      className={`text-xs sm:text-sm font-black truncate tracking-tight ${
+                      className={`text-[11px] sm:text-xs font-black truncate tracking-tight ${
                         allPaid
-                          ? 'text-emerald-400'
+                          ? 'text-emerald-600'
                           : hasOverdue
-                          ? 'text-rose-400'
-                          : 'text-amber-400'
+                          ? 'text-rose-600'
+                          : 'text-[#6332ec]'
                       }`}
                     >
                       {formatBRL(totalAmount)}
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1">
                       {allPaid ? (
-                        <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                       ) : hasOverdue ? (
-                        <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0 animate-pulse" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0 animate-pulse" />
                       ) : (
-                        <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
                       )}
-                      <span className="text-[10px] text-slate-400 truncate hidden sm:inline font-semibold">
-                        {allPaid ? 'Pago' : hasOverdue ? 'Atrasado' : 'Pendente'}
+                      <span className="text-[9px] text-slate-500 truncate hidden sm:inline font-semibold">
+                        {allPaid ? 'Pago' : hasOverdue ? 'Atrasado' : 'A pagar'}
                       </span>
                     </div>
                   </div>
@@ -146,78 +157,57 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         </div>
       </div>
 
-      {/* Selected Day Details Modal / Drawer */}
+      {/* Selected Day Details Card */}
       {selectedDayDate && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+        <div className="bg-white border border-slate-100 rounded-[28px] p-5 sm:p-6 shadow-md space-y-3">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
-              <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                <CalendarIcon className="w-4 h-4 text-indigo-400" />
-                <span>Contas que vencem em {formatISODateToBR(selectedDayDate)}</span>
+              <h4 className="text-base font-black text-slate-900 flex items-center gap-2">
+                <CalendarIcon className="w-4 h-4 text-[#6332ec]" />
+                <span>Contas com vencimento em {formatISODateToBR(selectedDayDate)}</span>
               </h4>
-              <p className="text-xs text-slate-400">
-                {selectedDayExpenses.length} despesa{selectedDayExpenses.length !== 1 ? 's' : ''} nesta data
+              <p className="text-xs text-slate-500 mt-0.5">
+                {selectedDayExpenses.length} conta{selectedDayExpenses.length !== 1 ? 's' : ''} nesta data
               </p>
             </div>
             <button
               type="button"
               onClick={() => setSelectedDayDate(null)}
-              className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800"
+              className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="divide-y divide-slate-800/80 max-h-60 overflow-y-auto">
-            {selectedDayExpenses.map((exp) => {
-              const overdue = isOverdue(exp.dueDate, exp.status);
-              const isPaid = exp.status === 'paid';
-              const catColor = CATEGORY_COLORS[exp.category] || CATEGORY_COLORS['Outros'];
-
+          <div className="divide-y divide-slate-100">
+            {selectedDayExpenses.map((e) => {
+              const isPaid = e.status === 'paid';
               return (
-                <div key={exp.id} className="py-2.5 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`text-xs font-semibold ${
-                          isPaid ? 'line-through text-slate-400' : 'text-white'
-                        }`}
-                      >
-                        {exp.description}
-                      </span>
-                      <span
-                        className={`text-[10px] px-1.5 py-0.5 rounded-full ${catColor.badge}`}
-                      >
-                        {exp.category}
-                      </span>
-                    </div>
-                    <span className="text-[11px] text-slate-400">{exp.paymentMethod}</span>
-                  </div>
-
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span
-                      className={`text-xs font-bold ${
-                        isPaid ? 'text-emerald-400' : 'text-white'
-                      }`}
-                    >
-                      {formatBRL(exp.amount)}
-                    </span>
-
+                <div key={e.id} className="py-3 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
                     <button
                       type="button"
-                      onClick={() => onToggleStatus(exp.id)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all ${
+                      onClick={() => onToggleStatus(e.id)}
+                      className={`w-7 h-7 rounded-full flex items-center justify-center transition-all ${
                         isPaid
-                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                          : overdue
-                          ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
-                          : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                          ? 'bg-emerald-500 text-white'
+                          : 'border-2 border-slate-300 hover:border-[#6332ec]'
                       }`}
                     >
-                      {isPaid ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
-                      <span>{isPaid ? 'Pago' : 'Pagar'}</span>
+                      {isPaid && <span className="text-xs font-bold">✓</span>}
                     </button>
+                    <div>
+                      <span className={`text-sm font-bold block ${isPaid ? 'line-through text-slate-400' : 'text-slate-900'}`}>
+                        {e.description}
+                      </span>
+                      <span className="text-xs text-slate-400">
+                        {e.category} • {e.paymentMethod}
+                      </span>
+                    </div>
                   </div>
+                  <span className={`text-sm font-black ${isPaid ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
+                    {formatBRL(e.amount)}
+                  </span>
                 </div>
               );
             })}

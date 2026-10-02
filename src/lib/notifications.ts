@@ -1,7 +1,8 @@
 import { Expense } from '../types';
-import { formatBRL } from './constants';
+import { formatBRL, IMPACT_AND_MOTIVATIONAL_PHRASES } from './constants';
 
 const NOTIFIED_STORAGE_KEY_PREFIX = 'contas_notified_due_v1_';
+const NOTIFICATION_PERMISSION_REQUESTED_KEY = 'contas_notif_requested_v1';
 
 // Format YYYY-MM-DD to DD/MM/YYYY
 export function formatDisplayDate(dateStr: string): string {
@@ -22,6 +23,54 @@ export function getDaysUntilDueDate(dueDateStr: string): number {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const diffTime = due.getTime() - today.getTime();
   return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+}
+
+// Auto-register Service Worker & Periodic Background Sync for notifications even when app is closed
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker
+    .register('/sw.js')
+    .then(async (reg) => {
+      // Try to register periodic sync if supported (Chromium / Android PWA)
+      if ('periodicSync' in reg) {
+        try {
+          const periodicSync = (reg as unknown as { periodicSync: { register: (tag: string, options: { minInterval: number }) => Promise<void> } }).periodicSync;
+          await periodicSync.register('check-due-bills', {
+            minInterval: 12 * 60 * 60 * 1000, // 12 hours
+          });
+        } catch {
+          // Periodic sync may require installed PWA or permission
+        }
+      }
+    })
+    .catch(() => {
+      // Graceful fallback
+    });
+}
+
+// Sync current pending bills to the Service Worker & IndexedDB so background worker can check them
+export function syncUpcomingBillsToServiceWorker(expenses: Expense[]) {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+
+  const pendingBills = expenses
+    .filter((e) => e.status === 'pending')
+    .map((e) => ({
+      id: e.id,
+      description: e.description,
+      amount: e.amount,
+      dueDate: e.dueDate,
+      status: e.status,
+    }));
+
+  navigator.serviceWorker.ready
+    .then((reg) => {
+      if (reg.active) {
+        reg.active.postMessage({
+          type: 'SYNC_PENDING_BILLS',
+          bills: pendingBills,
+        });
+      }
+    })
+    .catch(() => {});
 }
 
 // Generate pleasant synthesized Web Audio chime (no external MP3 needed)
@@ -83,40 +132,79 @@ export function playNotificationSound(type: 'success' | 'alert' = 'success') {
 
 // Request Browser Notification Permission
 export async function requestBrowserNotificationPermission(): Promise<NotificationPermission> {
-  if (!('Notification' in window)) {
+  if (typeof window === 'undefined' || !('Notification' in window)) {
     return 'denied';
   }
   try {
     const permission = await Notification.requestPermission();
+    localStorage.setItem(NOTIFICATION_PERMISSION_REQUESTED_KEY, 'true');
+    if (permission === 'granted') {
+      const phrase = getRandomPhrase();
+      sendBrowserNotification('🔔 Notificações Ativadas com Sucesso!', {
+        body: `Você receberá avisos 3 dias antes de qualquer conta vencer e a cada dívida quitada!\n"${phrase.text}"`,
+        tag: 'welcome-notification',
+      });
+      playNotificationSound('success');
+    }
     return permission;
   } catch {
     return 'denied';
   }
 }
 
+export function hasAskedNotificationPermission(): boolean {
+  if (typeof window === 'undefined' || !('Notification' in window)) return true;
+  return Notification.permission !== 'default' || !!localStorage.getItem(NOTIFICATION_PERMISSION_REQUESTED_KEY);
+}
+
 export function getNotificationPermissionStatus(): NotificationPermission | 'unsupported' {
-  if (!('Notification' in window)) {
+  if (typeof window === 'undefined' || !('Notification' in window)) {
     return 'unsupported';
   }
   return Notification.permission;
 }
 
-// Send a System Browser Notification
-export function sendBrowserNotification(title: string, options?: NotificationOptions): Notification | null {
-  if (!('Notification' in window)) return null;
+// Send a System Browser Notification (via ServiceWorker when available so it works in background)
+export function sendBrowserNotification(title: string, options?: NotificationOptions): void {
+  if (typeof window === 'undefined' || !('Notification' in window)) return;
 
   if (Notification.permission === 'granted') {
-    try {
-      return new Notification(title, {
-        icon: '/favicon.ico',
-        badge: '/favicon.ico',
-        ...options,
-      });
-    } catch {
-      return null;
+    const notificationOptions: NotificationOptions = {
+      icon: '/app-logo.jpg',
+      badge: '/app-logo.jpg',
+      ...options,
+    };
+
+    // If Service Worker is ready, use it so notification works even when tab is backgrounded
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.ready
+        .then((reg) => {
+          reg.showNotification(title, notificationOptions);
+        })
+        .catch(() => {
+          try {
+            new Notification(title, notificationOptions);
+          } catch {
+            // Ignore
+          }
+        });
+    } else {
+      try {
+        new Notification(title, notificationOptions);
+      } catch {
+        // Ignore
+      }
     }
   }
-  return null;
+}
+
+// Get a random phrase from the 90+ list
+export function getRandomPhrase(preferredType?: 'funny' | 'motivational') {
+  const list = preferredType
+    ? IMPACT_AND_MOTIVATIONAL_PHRASES.filter((p) => p.type === preferredType)
+    : IMPACT_AND_MOTIVATIONAL_PHRASES;
+  const pool = list.length > 0 ? list : IMPACT_AND_MOTIVATIONAL_PHRASES;
+  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 // 1. Notification when a bill is added
@@ -128,22 +216,56 @@ export function notifyBillAdded(params: {
   installmentsCount?: number;
 }) {
   playNotificationSound('success');
+  const phrase = getRandomPhrase();
 
   let title = '✅ Nova Conta Cadastrada!';
-  let body = `${params.description} no valor de ${formatBRL(params.amount)}`;
+  let details = `${params.description} no valor de ${formatBRL(params.amount)}`;
   if (params.dueDate) {
-    body += ` com vencimento em ${formatDisplayDate(params.dueDate)}.`;
+    details += ` (vencimento: ${formatDisplayDate(params.dueDate)})`;
   }
   if (params.type === 'installment' && params.installmentsCount) {
-    title = `💳 Compra Parcelada em ${params.installmentsCount}x Cadastrada!`;
+    title = `💳 Compra em ${params.installmentsCount}x Cadastrada!`;
   } else if (params.type === 'recurring') {
     title = '🔄 Conta Fixa Mensal Adicionada!';
   }
 
   sendBrowserNotification(title, {
-    body,
+    body: `${details}\n💡 "${phrase.text}"`,
     tag: `bill-added-${Date.now()}`,
   });
+}
+
+// 2. Notification when a debt / bill is paid
+export function notifyBillPaid(params: {
+  description: string;
+  amount: number;
+}) {
+  playNotificationSound('success');
+  const phrase = getRandomPhrase();
+
+  const title = '🎉 Dívida Quitada com Sucesso!';
+  const body = `A conta "${params.description}" de ${formatBRL(params.amount)} foi paga! Menos um boleto para se preocupar! 💸✨\n\n"${phrase.text}"`;
+
+  sendBrowserNotification(title, {
+    body,
+    tag: `bill-paid-${Date.now()}`,
+  });
+}
+
+// 3. Notification of Funny / Motivational Phrase (Over 85 phrases)
+export function notifyFunnyOrMotivationalPhrase(preferredType?: 'funny' | 'motivational'): string {
+  const item = getRandomPhrase(preferredType);
+  const isFunny = item.type === 'funny';
+
+  const title = isFunny ? '😂 Dica do PingDin Finanças' : '🚀 Motivação do Dia';
+
+  sendBrowserNotification(title, {
+    body: item.text,
+    tag: `phrase-${Date.now()}`,
+  });
+
+  playNotificationSound('success');
+  return item.text;
 }
 
 export interface DueReminderResult {
@@ -153,7 +275,7 @@ export interface DueReminderResult {
   totalUpcomingCount: number;
 }
 
-// 2. Check and get upcoming due bills, particularly those due in 3 days
+// 4. Check and get upcoming due bills, particularly those due in 3 days
 export function getUpcomingDueBills(expenses: Expense[]): DueReminderResult {
   const pending = expenses.filter((e) => e.status === 'pending');
 
@@ -180,7 +302,7 @@ export function getUpcomingDueBills(expenses: Expense[]): DueReminderResult {
   };
 }
 
-// Trigger automatic notification when bills are due in 3 days (daily deduplicated)
+// 5. Trigger automatic notification when bills are due in 3 days (daily deduplicated)
 export function checkAndNotify3DaysDue(expenses: Expense[]): Expense[] {
   const todayKey = new Date().toISOString().slice(0, 10);
   const { dueIn3Days } = getUpcomingDueBills(expenses);

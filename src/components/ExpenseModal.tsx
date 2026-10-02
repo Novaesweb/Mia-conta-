@@ -578,7 +578,7 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition-all shadow-md active:scale-95 flex items-center gap-1.5"
+              className="px-4 py-2 rounded-xl bg-[#6332ec] hover:bg-[#5225d3] text-white font-bold text-xs transition-all shadow-md shadow-purple-600/30 active:scale-95 flex items-center gap-1.5"
             >
               <Check className="w-3.5 h-3.5" />
               <span>{editingExpense ? 'Salvar Alterações' : 'Cadastrar Despesa'}</span>
