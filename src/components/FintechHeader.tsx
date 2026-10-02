@@ -57,7 +57,7 @@ export const FintechHeader: React.FC<FintechHeaderProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isMenuOpen]);
 
-  const userName = currentAuthUser?.name ? currentAuthUser.name.split(' ')[0] : 'Gabriel';
+  const userName = currentAuthUser?.name ? currentAuthUser.name.split(' ')[0] : 'Lucas';
 
   return (
     <header className="w-full bg-[#f6f7fb] pt-3 pb-1 z-30">

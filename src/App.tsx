@@ -94,7 +94,7 @@ export default function App() {
   const [isUnlocked, setIsUnlocked] = useState<boolean>(() => isSessionUnlocked() || initialSession.isUnlocked);
   const [isAdmin, setIsAdmin] = useState<boolean>(() => initialSession.isAdmin ?? true);
   const [currentAuthUser, setCurrentAuthUser] = useState<{ id: string; name: string; whatsapp: string } | null>(
-    () => initialSession.user || null
+    () => initialSession.user || (initialSession.isAdmin ? { id: 'admin', name: 'Lucas Alencar', whatsapp: '' } : null)
   );
 
   // Account Requests & Approval Panel
@@ -1084,6 +1084,8 @@ export default function App() {
             setIsAdmin(adminMode);
             if (user) {
               setCurrentAuthUser(user);
+            } else if (adminMode) {
+              setCurrentAuthUser({ id: 'admin', name: 'Lucas Alencar', whatsapp: '' });
             }
           }}
           onResetAllData={handleClearAll}

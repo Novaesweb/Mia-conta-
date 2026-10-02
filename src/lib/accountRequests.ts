@@ -344,12 +344,20 @@ export async function verify6DigitPinAccess(enteredPin: string): Promise<LoginRe
 
   // 1. Check if it's the Admin PIN (180325 or custom admin PIN)
   if (pin === DEFAULT_PIN) {
-    return { success: true, isAdmin: true };
+    return {
+      success: true,
+      isAdmin: true,
+      user: { id: 'admin', name: 'Lucas Alencar', whatsapp: '' },
+    };
   }
 
   const isAdminMatch = await verifyPin(pin);
   if (isAdminMatch) {
-    return { success: true, isAdmin: true };
+    return {
+      success: true,
+      isAdmin: true,
+      user: { id: 'admin', name: 'Lucas Alencar', whatsapp: '' },
+    };
   }
 
   // 2. Search if this 6-digit PIN belongs to a registered user
