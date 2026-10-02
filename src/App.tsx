@@ -692,12 +692,81 @@ export default function App() {
   // 6. Update Existing Expense
   const handleUpdateExpense = (updatedExpense: Expense) => {
     const scopedExp: Expense = { ...updatedExpense, userId: activeUserId };
+
+    // Check if it's an installment
+    if (scopedExp.type === 'installment' && scopedExp.installmentDetails?.installmentId) {
+      const gId = scopedExp.installmentDetails.installmentId;
+      const cleanDesc = scopedExp.description.replace(/\s*\(\d+\/\d+\)\s*$/, '').trim();
+
+      // Update all expenses in the same group with the new title, category, payment method, icon
+      const updatedExpenses = expenses.map((e) => {
+        if (e.id === scopedExp.id) {
+          return scopedExp;
+        }
+        if (e.type === 'installment' && e.installmentDetails?.installmentId === gId) {
+          return {
+            ...e,
+            description: cleanDesc,
+            category: scopedExp.category,
+            paymentMethod: scopedExp.paymentMethod,
+            icon: scopedExp.icon,
+            iconBg: scopedExp.iconBg,
+            updatedAt: new Date().toISOString(),
+          };
+        }
+        return e;
+      });
+
+      // Recalculate group paid count
+      const gExpenses = updatedExpenses.filter(
+        (e) => e.type === 'installment' && e.installmentDetails?.installmentId === gId
+      );
+      const paidCount = gExpenses.filter((e) => e.status === 'paid').length;
+
+      let affectedGroup: InstallmentGroup | undefined;
+      const updatedGroups = installmentGroups.map((g) => {
+        if (g.id === gId) {
+          const ug: InstallmentGroup = {
+            ...g,
+            userId: activeUserId,
+            title: cleanDesc,
+            category: scopedExp.category,
+            paymentMethod: scopedExp.paymentMethod,
+            icon: scopedExp.icon,
+            iconBg: scopedExp.iconBg,
+            paidInstallments: paidCount,
+            status: (paidCount >= g.totalInstallments ? 'completed' : 'active') as 'completed' | 'active',
+          };
+          affectedGroup = ug;
+          return ug;
+        }
+        return g;
+      });
+
+      setExpenses(updatedExpenses);
+      setInstallmentGroups(updatedGroups);
+      saveExpenses(updatedExpenses, activeUserId);
+      saveInstallments(updatedGroups, activeUserId);
+
+      // Sync to cloud
+      saveExpenseToFirestore(activeUserId, scopedExp);
+      const otherGroupExpenses = updatedExpenses.filter(
+        (e) => e.type === 'installment' && e.installmentDetails?.installmentId === gId && e.id !== scopedExp.id
+      );
+      if (otherGroupExpenses.length > 0 || affectedGroup) {
+        batchUpdateExpensesInFirestore(activeUserId, otherGroupExpenses, affectedGroup ? [affectedGroup] : []);
+      }
+
+      toast.success('Dívida atualizada com sucesso!');
+      return;
+    }
+
     const updated = expenses.map((e) => (e.id === scopedExp.id ? scopedExp : e));
     setExpenses(updated);
     saveExpenses(updated, activeUserId);
 
     saveExpenseToFirestore(activeUserId, scopedExp);
-    toast.success('Despesa atualizada!');
+    toast.success('Dívida atualizada com sucesso!');
   };
 
   // 7. Delete Expense
