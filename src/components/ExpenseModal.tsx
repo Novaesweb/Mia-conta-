@@ -10,6 +10,11 @@ import {
   Check,
   Smile,
   Trash2,
+  Tag,
+  Info,
+  CheckCircle2,
+  Clock,
+  Sparkles,
 } from 'lucide-react';
 import { Expense, ExpenseCategory, PaymentMethod, ExpenseType } from '../types';
 import {
@@ -53,6 +58,20 @@ interface ExpenseModalProps {
   onDeleteExpense?: (id: string) => void;
 }
 
+// Robust helper to parse Brazilian currency input (e.g. "150,50", "150.50", "1.500,00", "250")
+function parseCurrencyNumber(val: string | number): number {
+  if (typeof val === 'number') return val;
+  if (!val) return 0;
+  let s = String(val).trim().replace(/[R$\s]/g, '');
+  if (s.includes(',') && s.includes('.')) {
+    s = s.replace(/\./g, '').replace(',', '.');
+  } else if (s.includes(',')) {
+    s = s.replace(',', '.');
+  }
+  const num = parseFloat(s);
+  return isNaN(num) ? 0 : num;
+}
+
 export const ExpenseModal: React.FC<ExpenseModalProps> = ({
   isOpen,
   onClose,
@@ -80,6 +99,7 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
   const [selectedIcon, setSelectedIcon] = useState<string>('🏠');
   const [selectedIconBg, setSelectedIconBg] = useState<string>('bg-blue-100 text-blue-800');
   const [iconFilter, setIconFilter] = useState<'all' | 'essential' | 'services' | 'lifestyle'>('all');
+  const [showIconPicker, setShowIconPicker] = useState(false);
 
   const filteredIcons = ACCOUNT_ICONS.filter((item) => {
     if (iconFilter === 'essential') {
@@ -94,7 +114,7 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
     return true;
   });
 
-  // Installment Specific Fields
+  // Installment Specific Fields (when creating new)
   const [installmentsCount, setInstallmentsCount] = useState<number>(3);
   const [installmentCalcMode, setInstallmentCalcMode] = useState<'total' | 'installment'>('total');
   const [installmentTotalAmount, setInstallmentTotalAmount] = useState('');
@@ -110,8 +130,14 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
 
     if (editingExpense) {
       setConfirmDelete(false);
+      setShowIconPicker(false);
       setTab(editingExpense.type);
-      setDescription(editingExpense.description);
+
+      // Clean title if it contains legacy (X/Y)
+      const cleanDesc = editingExpense.description.replace(/\s*\(\d+\/\d+\)\s*$/, '').trim();
+      setDescription(cleanDesc || editingExpense.description);
+
+      // Format amount with 2 decimals or standard string
       setAmount(String(editingExpense.amount));
       setDueDate(editingExpense.dueDate);
       setCategory(editingExpense.category);
@@ -134,6 +160,8 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
       const currentDay = String(today.getDate()).padStart(2, '0');
       const defaultDate = `${currentMonthKey}-${currentDay}`;
 
+      setConfirmDelete(false);
+      setShowIconPicker(false);
       setTab('single');
       setDescription('');
       setAmount('');
@@ -157,21 +185,23 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
     }
   }, [isOpen, editingExpense, currentMonthKey]);
 
-  // When category changes, auto-select matching icon as a convenient default
+  // When category changes in creation mode, auto-select default matching icon
   const handleCategoryChange = (newCat: ExpenseCategory) => {
     setCategory(newCat);
-    const match = ACCOUNT_ICONS.find((i) => i.categoryDefault === newCat);
-    if (match) {
-      setSelectedIcon(match.emoji);
-      setSelectedIconBg(match.bg);
+    if (!editingExpense) {
+      const match = ACCOUNT_ICONS.find((i) => i.categoryDefault === newCat);
+      if (match) {
+        setSelectedIcon(match.emoji);
+        setSelectedIconBg(match.bg);
+      }
     }
   };
 
-  // Installment calculations
+  // Installment calculations for new installment purchase
   const handleTotalAmountChange = (valStr: string) => {
     setInstallmentTotalAmount(valStr);
-    const total = parseFloat(valStr.replace(',', '.'));
-    if (!isNaN(total) && total > 0 && installmentsCount > 0) {
+    const total = parseCurrencyNumber(valStr);
+    if (total > 0 && installmentsCount > 0) {
       const perMonth = (total / installmentsCount).toFixed(2);
       setInstallmentPerMonthAmount(perMonth);
     } else {
@@ -181,8 +211,8 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
 
   const handlePerMonthAmountChange = (valStr: string) => {
     setInstallmentPerMonthAmount(valStr);
-    const perMonth = parseFloat(valStr.replace(',', '.'));
-    if (!isNaN(perMonth) && perMonth > 0 && installmentsCount > 0) {
+    const perMonth = parseCurrencyNumber(valStr);
+    if (perMonth > 0 && installmentsCount > 0) {
       const total = (perMonth * installmentsCount).toFixed(2);
       setInstallmentTotalAmount(total);
     } else {
@@ -195,13 +225,13 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
     setInstallmentsCount(safeCount);
 
     if (installmentCalcMode === 'total') {
-      const total = parseFloat(installmentTotalAmount.replace(',', '.'));
-      if (!isNaN(total) && total > 0) {
+      const total = parseCurrencyNumber(installmentTotalAmount);
+      if (total > 0) {
         setInstallmentPerMonthAmount((total / safeCount).toFixed(2));
       }
     } else {
-      const perMonth = parseFloat(installmentPerMonthAmount.replace(',', '.'));
-      if (!isNaN(perMonth) && perMonth > 0) {
+      const perMonth = parseCurrencyNumber(installmentPerMonthAmount);
+      if (perMonth > 0) {
         setInstallmentTotalAmount((perMonth * safeCount).toFixed(2));
       }
     }
@@ -212,11 +242,25 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
+    // 1. EDIT MODE: Save changes directly to existing expense
     if (editingExpense && onUpdateExpense) {
-      const parsedAmount = parseFloat(amount.replace(',', '.'));
-      if (isNaN(parsedAmount) || parsedAmount <= 0) return;
+      const parsedAmount = parseCurrencyNumber(amount);
+      if (parsedAmount <= 0) {
+        alert('Por favor, informe um valor válido maior que zero.');
+        return;
+      }
 
-      onUpdateExpense({
+      if (!description.trim()) {
+        alert('Por favor, informe o nome ou descrição da conta.');
+        return;
+      }
+
+      if (!dueDate) {
+        alert('Por favor, informe a data de vencimento.');
+        return;
+      }
+
+      const updatedExp: Expense = {
         ...editingExpense,
         description: description.trim(),
         amount: parsedAmount,
@@ -226,17 +270,29 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
         paymentMethod,
         notes: notes.trim(),
         status,
+        paidAt: status === 'paid' ? (editingExpense.paidAt || new Date().toISOString().split('T')[0]) : null,
         icon: selectedIcon,
         iconBg: selectedIconBg,
         updatedAt: new Date().toISOString(),
-      });
+      };
+
+      onUpdateExpense(updatedExp);
       onClose();
       return;
     }
 
+    // 2. CREATION MODE: Single Expense
     if (tab === 'single') {
-      const parsedAmount = parseFloat(amount.replace(',', '.'));
-      if (isNaN(parsedAmount) || parsedAmount <= 0) return;
+      const parsedAmount = parseCurrencyNumber(amount);
+      if (parsedAmount <= 0) {
+        alert('Por favor, informe um valor válido maior que zero.');
+        return;
+      }
+
+      if (!description.trim()) {
+        alert('Por favor, informe o nome da conta.');
+        return;
+      }
 
       onSaveSingle({
         description: description.trim(),
@@ -246,16 +302,29 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
         category,
         paymentMethod,
         status,
-        paidAt: status === 'paid' ? new Date().toISOString() : null,
+        paidAt: status === 'paid' ? new Date().toISOString().split('T')[0] : null,
         type: 'single',
         icon: selectedIcon,
         iconBg: selectedIconBg,
         notes: notes.trim(),
       });
-    } else if (tab === 'installment') {
-      const total = parseFloat(installmentTotalAmount.replace(',', '.'));
-      const perMonth = parseFloat(installmentPerMonthAmount.replace(',', '.'));
-      if (isNaN(total) || total <= 0 || isNaN(perMonth) || perMonth <= 0) return;
+      onClose();
+      return;
+    }
+
+    // 3. CREATION MODE: Installment Purchase
+    if (tab === 'installment') {
+      const total = parseCurrencyNumber(installmentTotalAmount);
+      const perMonth = parseCurrencyNumber(installmentPerMonthAmount);
+      if (total <= 0 || perMonth <= 0) {
+        alert('Por favor, informe o valor total ou das parcelas.');
+        return;
+      }
+
+      if (!description.trim()) {
+        alert('Por favor, informe o nome da compra parcelada.');
+        return;
+      }
 
       onSaveInstallment({
         title: description.trim(),
@@ -270,9 +339,22 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
         icon: selectedIcon,
         iconBg: selectedIconBg,
       });
-    } else if (tab === 'recurring') {
-      const parsedAmount = parseFloat(amount.replace(',', '.'));
-      if (isNaN(parsedAmount) || parsedAmount <= 0) return;
+      onClose();
+      return;
+    }
+
+    // 4. CREATION MODE: Recurring Account
+    if (tab === 'recurring') {
+      const parsedAmount = parseCurrencyNumber(amount);
+      if (parsedAmount <= 0) {
+        alert('Por favor, informe o valor estimado da conta fixa.');
+        return;
+      }
+
+      if (!description.trim()) {
+        alert('Por favor, informe o nome da conta fixa.');
+        return;
+      }
 
       onSaveRecurring({
         title: description.trim(),
@@ -284,231 +366,228 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
         icon: selectedIcon,
         iconBg: selectedIconBg,
       });
+      onClose();
+      return;
     }
-
-    onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden max-h-[94vh] flex flex-col">
-        {/* Header - Sticky */}
-        <div className="flex items-center justify-between px-3.5 sm:px-4 py-3 border-b border-slate-800 bg-slate-900 shrink-0">
-          <div>
-            <h3 className="text-sm sm:text-base font-bold text-white">
-              {editingExpense ? 'Editar Dívida / Conta' : 'Nova Despesa'}
-            </h3>
-            <p className="text-[11px] text-slate-400">
-              {editingExpense
-                ? 'Altere o nome, valor, data de vencimento ou exclua esta dívida'
-                : 'Cadastre contas avulsas, compras parceladas ou fixas'}
-            </p>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150">
+      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+        {/* Header */}
+        <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-slate-800 bg-slate-950/80 shrink-0">
+          <div className="flex items-center gap-2.5">
+            <div
+              className={`w-9 h-9 rounded-xl ${selectedIconBg} flex items-center justify-center text-xl shadow-sm shrink-0`}
+            >
+              {selectedIcon}
+            </div>
+            <div>
+              <h3 className="text-sm sm:text-base font-black text-white flex items-center gap-2">
+                <span>{editingExpense ? 'Editar Dívida / Conta' : 'Nova Conta / Dívida'}</span>
+                {editingExpense && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#6332ec]/20 text-purple-300 border border-purple-500/30">
+                    Modo Edição
+                  </span>
+                )}
+              </h3>
+              <p className="text-xs text-slate-400">
+                {editingExpense
+                  ? 'Altere o nome, valor, vencimento ou status desta dívida'
+                  : 'Cadastre contas avulsas, compras parceladas ou fixas mensais'}
+              </p>
+            </div>
           </div>
+
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Tab Selection */}
+        {/* Tab Selection (Only shown when CREATING new) */}
         {!editingExpense && (
-          <div className="flex border-b border-slate-800 bg-slate-950/50 p-1.5 gap-1 text-xs font-semibold shrink-0">
+          <div className="flex border-b border-slate-800 bg-slate-950/40 p-1.5 gap-1.5 text-xs font-bold shrink-0">
             <button
               type="button"
               onClick={() => setTab('single')}
-              className={`flex-1 py-1.5 px-2 rounded-lg flex items-center justify-center gap-1.5 transition-all ${
+              className={`flex-1 py-2 px-2.5 rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                 tab === 'single'
-                  ? 'bg-indigo-600 text-white shadow-sm'
+                  ? 'bg-[#6332ec] text-white shadow-md shadow-purple-600/25'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
               }`}
             >
-              <FileText className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Única</span>
+              <FileText className="w-4 h-4 shrink-0" />
+              <span>Conta Única</span>
             </button>
 
             <button
               type="button"
               onClick={() => setTab('installment')}
-              className={`flex-1 py-1.5 px-2 rounded-lg flex items-center justify-center gap-1.5 transition-all ${
+              className={`flex-1 py-2 px-2.5 rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                 tab === 'installment'
-                  ? 'bg-indigo-600 text-white shadow-sm'
+                  ? 'bg-[#6332ec] text-white shadow-md shadow-purple-600/25'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
               }`}
             >
-              <Layers className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Parcelada</span>
+              <Layers className="w-4 h-4 shrink-0" />
+              <span>Compra Parcelada</span>
             </button>
 
             <button
               type="button"
               onClick={() => setTab('recurring')}
-              className={`flex-1 py-1.5 px-2 rounded-lg flex items-center justify-center gap-1.5 transition-all ${
+              className={`flex-1 py-2 px-2.5 rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                 tab === 'recurring'
-                  ? 'bg-indigo-600 text-white shadow-sm'
+                  ? 'bg-[#6332ec] text-white shadow-md shadow-purple-600/25'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
               }`}
             >
-              <Repeat className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Fixa Mensal</span>
+              <Repeat className="w-4 h-4 shrink-0" />
+              <span>Fixa Mensal</span>
             </button>
           </div>
         )}
 
-        {/* Form Body - Scrollable */}
-        <form onSubmit={handleSubmit} className="overflow-y-auto p-3.5 sm:p-4 space-y-3 flex-1">
-          {/* Small Image / Icon Selector (37 Ícones Selecionáveis com categorias e prévia) */}
-          <div className="bg-slate-950/60 border border-slate-800 p-2.5 rounded-2xl">
-            <div className="flex items-center justify-between mb-2">
-              <label className="text-slate-300 font-bold text-xs flex items-center gap-1.5">
-                <span>Imagem Pequena / Ícone:</span>
+        {/* Form Body */}
+        <form onSubmit={handleSubmit} className="overflow-y-auto p-4 sm:p-5 space-y-4 flex-1">
+          {/* Informational Banner if editing installment or recurring */}
+          {editingExpense?.type === 'installment' && (
+            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-purple-950/40 border border-purple-800/40 text-xs text-purple-200">
+              <Layers className="w-4 h-4 text-purple-400 shrink-0" />
+              <span>
+                Esta dívida faz parte de uma compra parcelada. Ao salvar, os dados serão sincronizados com as demais parcelas.
+              </span>
+            </div>
+          )}
+
+          {/* 1. SEÇÃO: IDENTIFICAÇÃO (Nome e Ícone) */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold text-slate-300">
+                Nome da Dívida / Conta *
               </label>
-              <span className="text-[10px] text-slate-400 font-medium">Toque para selecionar</span>
+              <button
+                type="button"
+                onClick={() => setShowIconPicker(!showIconPicker)}
+                className="text-[11px] text-[#6332ec] hover:text-purple-300 font-bold flex items-center gap-1 cursor-pointer"
+              >
+                <span>{showIconPicker ? 'Fechar ícones ▲' : 'Trocar ícone ▼'}</span>
+              </button>
             </div>
 
-            {/* Selected Icon Preview Card */}
-            <div className="flex items-center gap-2.5 p-2 bg-slate-900 border border-slate-800 rounded-xl mb-2.5 shadow-sm">
-              <div
-                className={`w-10 h-10 rounded-xl ${selectedIconBg} flex items-center justify-center text-2xl shrink-0 shadow-md ring-2 ring-[#6332ec]/40`}
+            <div className="flex items-center gap-2">
+              {/* Icon button */}
+              <button
+                type="button"
+                onClick={() => setShowIconPicker(!showIconPicker)}
+                className={`w-11 h-11 rounded-2xl ${selectedIconBg} flex items-center justify-center text-2xl shrink-0 shadow-sm border border-slate-700 hover:scale-105 transition-transform cursor-pointer`}
+                title="Toque para mudar o ícone"
               >
                 {selectedIcon}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                  <span>{ACCOUNT_ICONS.find((i) => i.emoji === selectedIcon)?.label || 'Personalizado'}</span>
-                  <span className="text-[10px] px-1.5 py-0.2 bg-emerald-500/20 text-emerald-300 rounded-md font-semibold">
-                    Ativo
-                  </span>
-                </div>
-                <div className="text-[10px] text-slate-400 truncate mt-0.5">
-                  Esta imagem pequena aparecerá nas listas e no calendário da sua conta
-                </div>
-              </div>
+              </button>
+
+              {/* Description Input */}
+              <input
+                type="text"
+                required
+                placeholder="Ex: Mercado, Aluguel, Cartão Nubank..."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="flex-1 bg-slate-950/80 border border-slate-700/80 rounded-2xl px-3.5 py-2.5 text-sm font-semibold text-white placeholder-slate-500 focus:outline-none focus:border-[#6332ec] focus:ring-1 focus:ring-[#6332ec] transition-all"
+              />
             </div>
 
-            {/* Quick Filter Categories */}
-            <div className="flex items-center gap-1 mb-2 overflow-x-auto no-scrollbar pb-0.5 text-[10px] font-semibold">
-              <button
-                type="button"
-                onClick={() => setIconFilter('all')}
-                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                  iconFilter === 'all'
-                    ? 'bg-[#6332ec] text-white font-bold'
-                    : 'bg-slate-900 text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                Todos ({ACCOUNT_ICONS.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setIconFilter('essential')}
-                className={`px-2 py-1 rounded-lg transition-all cursor-pointer ${
-                  iconFilter === 'essential'
-                    ? 'bg-[#6332ec] text-white font-bold'
-                    : 'bg-slate-900 text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                Casa & Essenciais
-              </button>
-              <button
-                type="button"
-                onClick={() => setIconFilter('services')}
-                className={`px-2 py-1 rounded-lg transition-all cursor-pointer ${
-                  iconFilter === 'services'
-                    ? 'bg-[#6332ec] text-white font-bold'
-                    : 'bg-slate-900 text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                Contas & Boletos
-              </button>
-              <button
-                type="button"
-                onClick={() => setIconFilter('lifestyle')}
-                className={`px-2 py-1 rounded-lg transition-all cursor-pointer ${
-                  iconFilter === 'lifestyle'
-                    ? 'bg-[#6332ec] text-white font-bold'
-                    : 'bg-slate-900 text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                Dia a Dia & Lazer
-              </button>
-            </div>
-
-            {/* Icons Grid: Clean scrollable grid so all images are easily clickable */}
-            <div className="grid grid-cols-5 sm:grid-cols-6 gap-1.5 p-1.5 bg-slate-900/90 border border-slate-800 rounded-xl max-h-40 overflow-y-auto pr-1">
-              {filteredIcons.map((item) => {
-                const isSelected = selectedIcon === item.emoji;
-                return (
+            {/* Icon Picker Accordion */}
+            {showIconPicker && (
+              <div className="p-3 bg-slate-950/90 border border-slate-800 rounded-2xl space-y-2 animate-in fade-in duration-150">
+                {/* Filter tags */}
+                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-1 text-[10px] font-bold">
                   <button
-                    key={item.id}
                     type="button"
-                    onClick={() => {
-                      setSelectedIcon(item.emoji);
-                      setSelectedIconBg(item.bg);
-                    }}
-                    className={`h-13 rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer relative p-1 ${
-                      isSelected
-                        ? 'bg-[#6332ec] text-white shadow-md ring-2 ring-purple-400 scale-102'
-                        : 'bg-slate-950/70 hover:bg-slate-800 text-slate-300'
+                    onClick={() => setIconFilter('all')}
+                    className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                      iconFilter === 'all' ? 'bg-[#6332ec] text-white' : 'bg-slate-900 text-slate-400'
                     }`}
-                    title={item.label}
                   >
-                    <span className="text-xl leading-none">{item.emoji}</span>
-                    <span className="text-[8px] leading-tight font-medium mt-1 truncate max-w-full text-center">
-                      {item.label}
-                    </span>
-                    {isSelected && (
-                      <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-400 text-slate-950 text-[9px] font-black flex items-center justify-center shadow-sm">
-                        ✓
-                      </span>
-                    )}
+                    Todos ({ACCOUNT_ICONS.length})
                   </button>
-                );
-              })}
-            </div>
+                  <button
+                    type="button"
+                    onClick={() => setIconFilter('essential')}
+                    className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                      iconFilter === 'essential' ? 'bg-[#6332ec] text-white' : 'bg-slate-900 text-slate-400'
+                    }`}
+                  >
+                    Essenciais
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIconFilter('services')}
+                    className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                      iconFilter === 'services' ? 'bg-[#6332ec] text-white' : 'bg-slate-900 text-slate-400'
+                    }`}
+                  >
+                    Boletos & Contas
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIconFilter('lifestyle')}
+                    className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                      iconFilter === 'lifestyle' ? 'bg-[#6332ec] text-white' : 'bg-slate-900 text-slate-400'
+                    }`}
+                  >
+                    Dia a Dia
+                  </button>
+                </div>
+
+                {/* Grid */}
+                <div className="grid grid-cols-6 sm:grid-cols-8 gap-1.5 max-h-36 overflow-y-auto pr-1">
+                  {filteredIcons.map((item) => {
+                    const isSelected = selectedIcon === item.emoji;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedIcon(item.emoji);
+                          setSelectedIconBg(item.bg);
+                          setShowIconPicker(false);
+                        }}
+                        className={`p-2 rounded-xl text-xl flex items-center justify-center transition-all cursor-pointer ${
+                          isSelected
+                            ? `${item.bg} ring-2 ring-[#6332ec] scale-110 shadow-md`
+                            : 'bg-slate-900 hover:bg-slate-800 text-slate-300'
+                        }`}
+                        title={item.label}
+                      >
+                        {item.emoji}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Description - 16px text-base on mobile to avoid iOS Safari zoom */}
-          <div>
-            <label className="block text-slate-300 font-medium text-xs mb-1">
-              {tab === 'installment'
-                ? 'Nome da Compra Parcelada *'
-                : tab === 'recurring'
-                ? 'Nome da Conta Fixa *'
-                : 'Descrição da Conta *'}
-            </label>
-            <input
-              type="text"
-              required
-              placeholder={
-                tab === 'installment'
-                  ? 'Ex: Celular, Geladeira, Curso...'
-                  : tab === 'recurring'
-                  ? 'Ex: Aluguel, Internet, Academia...'
-                  : 'Ex: Luz, Mercado, Cartão, Farmácia...'
-              }
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full bg-slate-800/90 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
-            />
-          </div>
-
-          {/* Conditional Amount & Installments */}
-          {tab === 'installment' ? (
-            <div className="space-y-2.5 p-3 rounded-xl bg-slate-950/60 border border-indigo-500/20">
+          {/* 2. SEÇÃO: VALOR E VENCIMENTO */}
+          {/* If creating new installment purchase */}
+          {!editingExpense && tab === 'installment' ? (
+            <div className="space-y-3 p-3.5 rounded-2xl bg-slate-950/60 border border-purple-500/20">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-indigo-300 flex items-center gap-1.5">
-                  <Layers className="w-3.5 h-3.5 text-indigo-400" />
-                  Cálculo de Parcelas
+                <span className="text-xs font-bold text-purple-300 flex items-center gap-1.5">
+                  <Layers className="w-4 h-4 text-purple-400" />
+                  Divisão de Parcelas
                 </span>
-                <div className="flex items-center gap-1 text-[11px] bg-slate-800 p-0.5 rounded-md border border-slate-700">
+                <div className="flex items-center gap-1 text-[10px] bg-slate-900 p-0.5 rounded-lg border border-slate-800">
                   <button
                     type="button"
                     onClick={() => setInstallmentCalcMode('total')}
-                    className={`px-2 py-0.5 rounded ${
-                      installmentCalcMode === 'total' ? 'bg-indigo-600 text-white' : 'text-slate-400'
+                    className={`px-2 py-0.5 rounded-md font-bold transition-colors cursor-pointer ${
+                      installmentCalcMode === 'total' ? 'bg-[#6332ec] text-white' : 'text-slate-400'
                     }`}
                   >
                     Valor Total
@@ -516,8 +595,8 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setInstallmentCalcMode('installment')}
-                    className={`px-2 py-0.5 rounded ${
-                      installmentCalcMode === 'installment' ? 'bg-indigo-600 text-white' : 'text-slate-400'
+                    className={`px-2 py-0.5 rounded-md font-bold transition-colors cursor-pointer ${
+                      installmentCalcMode === 'installment' ? 'bg-[#6332ec] text-white' : 'text-slate-400'
                     }`}
                   >
                     Por Parcela
@@ -525,143 +604,124 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
                 </div>
               </div>
 
-              {/* Installment count & amount */}
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-slate-300 font-medium text-xs mb-1">
+                  <label className="block text-slate-300 font-bold text-xs mb-1">
                     Nº de Parcelas *
                   </label>
                   <select
                     value={installmentsCount}
                     onChange={(e) => handleInstallmentsCountChange(Number(e.target.value))}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-base sm:text-sm text-white focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-sm text-white focus:outline-none focus:border-[#6332ec]"
                   >
                     {Array.from({ length: 47 }, (_, i) => i + 2).map((num) => (
                       <option key={num} value={num}>
-                        {num}x vezes
+                        {num}x parcelas
                       </option>
                     ))}
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium text-xs mb-1">
-                    {installmentCalcMode === 'total' ? 'Valor Total *' : 'Valor Parcela *'}
+                  <label className="block text-slate-300 font-bold text-xs mb-1">
+                    {installmentCalcMode === 'total' ? 'Valor Total da Compra *' : 'Valor de Cada Parcela *'}
                   </label>
                   <div className="relative">
-                    <span className="absolute left-2.5 top-2.5 text-slate-500 text-xs">R$</span>
+                    <span className="absolute left-2.5 top-2.5 text-slate-400 text-xs font-bold">R$</span>
                     {installmentCalcMode === 'total' ? (
                       <input
-                        type="number"
-                        step="0.01"
+                        type="text"
                         required
                         placeholder="0,00"
                         value={installmentTotalAmount}
                         onChange={(e) => handleTotalAmountChange(e.target.value)}
-                        className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-7 pr-2 py-2 text-base sm:text-sm text-white focus:outline-none focus:border-indigo-500"
+                        className="w-full bg-slate-900 border border-slate-700 rounded-xl pl-7 pr-2 py-2 text-sm font-semibold text-white focus:outline-none focus:border-[#6332ec]"
                       />
                     ) : (
                       <input
-                        type="number"
-                        step="0.01"
+                        type="text"
                         required
                         placeholder="0,00"
                         value={installmentPerMonthAmount}
                         onChange={(e) => handlePerMonthAmountChange(e.target.value)}
-                        className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-7 pr-2 py-2 text-base sm:text-sm text-white focus:outline-none focus:border-indigo-500"
+                        className="w-full bg-slate-900 border border-slate-700 rounded-xl pl-7 pr-2 py-2 text-sm font-semibold text-white focus:outline-none focus:border-[#6332ec]"
                       />
                     )}
                   </div>
                 </div>
               </div>
 
-              {/* Auto calculated result summary */}
-              <div className="p-2 rounded-lg bg-indigo-950/40 border border-indigo-500/20 text-xs text-slate-300 flex items-center justify-between">
+              {/* Summary */}
+              <div className="p-2.5 rounded-xl bg-purple-950/40 border border-purple-500/20 text-xs text-purple-200 flex items-center justify-between font-medium">
                 <div>
-                  <span className="text-slate-400">Resultado: </span>
-                  <span className="font-semibold text-white">
-                    {installmentsCount}x de R${' '}
-                    {parseFloat(installmentPerMonthAmount || '0').toFixed(2)}
+                  <span className="text-slate-400">Distribuição: </span>
+                  <span className="font-bold text-white">
+                    {installmentsCount}x de R$ {parseCurrencyNumber(installmentPerMonthAmount).toFixed(2)}
                   </span>
                 </div>
-                <div className="text-right font-bold text-indigo-300">
-                  Total: R$ {parseFloat(installmentTotalAmount || '0').toFixed(2)}
+                <div className="font-black text-purple-300">
+                  Total: R$ {parseCurrencyNumber(installmentTotalAmount).toFixed(2)}
                 </div>
               </div>
 
               {/* First Paid Checkbox */}
-              <label className="flex items-center gap-2 cursor-pointer pt-0.5 text-slate-300 text-xs">
+              <label className="flex items-center gap-2 cursor-pointer text-slate-300 text-xs pt-1">
                 <input
                   type="checkbox"
                   checked={firstPaid}
                   onChange={(e) => setFirstPaid(e.target.checked)}
-                  className="rounded border-slate-700 bg-slate-800 text-indigo-600 focus:ring-0 w-4 h-4 cursor-pointer"
+                  className="rounded border-slate-700 bg-slate-900 text-[#6332ec] focus:ring-0 w-4 h-4 cursor-pointer"
                 />
                 <span>Marcar 1ª parcela como já paga hoje</span>
               </label>
             </div>
           ) : (
-            <div>
-              <label className="block text-slate-300 font-medium text-xs mb-1">
-                {tab === 'recurring' ? 'Valor Mensal Estimado *' : 'Valor da Conta (R$) *'}
-              </label>
-              <div className="relative">
-                <span className="absolute left-3 top-2.5 text-slate-400 text-sm font-semibold">R$</span>
-                <input
-                  type="number"
-                  step="0.01"
-                  required
-                  placeholder="0,00"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  className="w-full bg-slate-800/90 border border-slate-700 rounded-lg pl-9 pr-3 py-2 text-base sm:text-sm font-semibold text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
-                />
+            /* Standard Amount and Due Date inputs */
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-slate-300 font-bold text-xs mb-1">
+                  Valor da Dívida (R$) *
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-2.5 text-slate-400 text-sm font-bold">R$</span>
+                  <input
+                    type="text"
+                    required
+                    placeholder="0,00"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    className="w-full bg-slate-950/80 border border-slate-700/80 rounded-2xl pl-9 pr-3 py-2.5 text-base sm:text-sm font-black text-white placeholder-slate-500 focus:outline-none focus:border-[#6332ec] focus:ring-1 focus:ring-[#6332ec] transition-all"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-300 font-bold text-xs mb-1">
+                  Data de Vencimento *
+                </label>
+                <div className="relative">
+                  <input
+                    type="date"
+                    required
+                    value={dueDate}
+                    onChange={(e) => setDueDate(e.target.value)}
+                    className="w-full bg-slate-950/80 border border-slate-700/80 rounded-2xl px-3.5 py-2.5 text-base sm:text-sm font-semibold text-white focus:outline-none focus:border-[#6332ec] focus:ring-1 focus:ring-[#6332ec] transition-all"
+                  />
+                </div>
               </div>
             </div>
           )}
 
-          {/* Date & Payment method */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {tab === 'recurring' ? (
-              <div>
-                <label className="block text-slate-300 font-medium text-xs mb-1">
-                  Dia do Vencimento Todo Mês *
-                </label>
-                <select
-                  value={recurringDueDay}
-                  onChange={(e) => setRecurringDueDay(Number(e.target.value))}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-base sm:text-sm text-white focus:outline-none focus:border-indigo-500"
-                >
-                  {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
-                    <option key={day} value={day}>
-                      Dia {day} de cada mês
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : (
-              <div>
-                <label className="block text-slate-300 font-medium text-xs mb-1">
-                  {tab === 'installment' ? 'Vencimento da 1ª Parcela *' : 'Data de Vencimento *'}
-                </label>
-                <input
-                  type="date"
-                  required
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-base sm:text-sm text-white focus:outline-none focus:border-indigo-500"
-                />
-              </div>
-            )}
-
+          {/* 3. SEÇÃO: FORMA DE PAGAMENTO & CATEGORIA */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 font-medium text-xs mb-1">
+              <label className="block text-slate-300 font-bold text-xs mb-1">
                 Forma de Pagamento *
               </label>
               <select
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-base sm:text-sm text-white focus:outline-none focus:border-indigo-500"
+                className="w-full bg-slate-950/80 border border-slate-700/80 rounded-2xl px-3.5 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-[#6332ec] focus:ring-1 focus:ring-[#6332ec]"
               >
                 {PAYMENT_METHODS.map((pm) => (
                   <option key={pm} value={pm}>
@@ -670,84 +730,75 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
                 ))}
               </select>
             </div>
-          </div>
 
-          {/* Category Selection - Compact Chips */}
-          <div>
-            <label className="block text-slate-300 font-medium text-xs mb-1">Categoria *</label>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-32 overflow-y-auto p-1 bg-slate-950/40 rounded-xl border border-slate-800">
-              {CATEGORIES.map((cat) => {
-                const colors = CATEGORY_COLORS[cat];
-                const isSelected = category === cat;
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setCategory(cat)}
-                    className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-medium text-left transition-all ${
-                      isSelected
-                        ? `${colors.bg} ${colors.border} ${colors.text} border shadow-sm ring-1 ring-indigo-500/50 font-semibold`
-                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-                    }`}
-                  >
-                    <span
-                      className="w-2 h-2 rounded-full shrink-0"
-                      style={{ backgroundColor: colors.hex }}
-                    />
-                    <span className="truncate">{cat}</span>
-                  </button>
-                );
-              })}
+            <div>
+              <label className="block text-slate-300 font-bold text-xs mb-1">
+                Categoria Principal *
+              </label>
+              <select
+                value={category}
+                onChange={(e) => handleCategoryChange(e.target.value as ExpenseCategory)}
+                className="w-full bg-slate-950/80 border border-slate-700/80 rounded-2xl px-3.5 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-[#6332ec]"
+              >
+                {CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
-          {/* Status option for single accounts OR when editing */}
-          {(tab === 'single' || !!editingExpense) && (
-            <div className="flex items-center gap-2 pt-0.5 text-xs">
-              <span className="text-slate-300 font-medium">Status da Conta:</span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setStatus('pending')}
-                  className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
-                    status === 'pending'
-                      ? 'bg-amber-500/20 border-amber-500/40 text-amber-300 shadow-sm'
-                      : 'bg-slate-800/60 border-slate-700 text-slate-400 hover:text-white'
-                  }`}
-                >
-                  ⏳ Pendente
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStatus('paid')}
-                  className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
-                    status === 'paid'
-                      ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300 shadow-sm'
-                      : 'bg-slate-800/60 border-slate-700 text-slate-400 hover:text-white'
-                  }`}
-                >
-                  ✅ Já Pago
-                </button>
-              </div>
-            </div>
-          )}
+          {/* 4. SEÇÃO: STATUS DA CONTA (Pendente vs Pago) */}
+          <div className="space-y-1.5 pt-1">
+            <label className="block text-slate-300 font-bold text-xs">
+              Situação do Pagamento *
+            </label>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setStatus('pending')}
+                className={`py-2.5 px-3 rounded-2xl border text-xs font-black transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                  status === 'pending'
+                    ? 'bg-amber-500/20 border-amber-500 text-amber-300 shadow-md shadow-amber-500/10'
+                    : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:text-white'
+                }`}
+              >
+                <Clock className="w-4 h-4 text-amber-400" />
+                <span>⏳ Pendente (A Pagar)</span>
+              </button>
 
-          {/* Notes */}
+              <button
+                type="button"
+                onClick={() => setStatus('paid')}
+                className={`py-2.5 px-3 rounded-2xl border text-xs font-black transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                  status === 'paid'
+                    ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300 shadow-md shadow-emerald-500/10'
+                    : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:text-white'
+                }`}
+              >
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <span>✅ Quitado (Pago)</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 5. SEÇÃO: OBSERVAÇÕES */}
           <div>
-            <label className="block text-slate-300 font-medium text-xs mb-1">
+            <label className="block text-slate-300 font-bold text-xs mb-1">
               Observações (opcional)
             </label>
             <textarea
               rows={2}
-              placeholder="Código de barras, código pix, anotações..."
+              placeholder="Código de barras, chave Pix, anotações..."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full bg-slate-800/90 border border-slate-700 rounded-lg px-2.5 py-1.5 text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
+              className="w-full bg-slate-950/80 border border-slate-700/80 rounded-2xl px-3.5 py-2 text-xs font-medium text-white placeholder-slate-500 focus:outline-none focus:border-[#6332ec] focus:ring-1 focus:ring-[#6332ec] transition-all"
             />
           </div>
 
-          {/* Sticky Actions Footer */}
-          <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-800 sticky bottom-0 bg-slate-900 pb-1">
+          {/* Footer Actions */}
+          <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-800 sticky bottom-0 bg-slate-900 pb-1">
             {editingExpense && onDeleteExpense ? (
               <button
                 type="button"
@@ -759,14 +810,14 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
                     setConfirmDelete(true);
                   }
                 }}
-                className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 ${
+                className={`px-3.5 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 ${
                   confirmDelete
                     ? 'bg-rose-600 text-white animate-pulse shadow-md shadow-rose-600/30'
                     : 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30'
                 }`}
                 title="Excluir esta dívida definitivamente"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-4 h-4" />
                 <span>{confirmDelete ? 'Confirmar Exclusão?' : 'Excluir Dívida'}</span>
               </button>
             ) : (
@@ -777,16 +828,16 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium text-xs transition-colors cursor-pointer"
+                className="px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition-colors cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-[#6332ec] hover:bg-[#5225d3] text-white font-bold text-xs transition-all shadow-md shadow-purple-600/30 active:scale-95 flex items-center gap-1.5 cursor-pointer"
+                className="px-5 py-2.5 rounded-2xl bg-[#6332ec] hover:bg-[#5225d3] text-white font-black text-xs transition-all shadow-md shadow-purple-600/30 active:scale-95 flex items-center gap-1.5 cursor-pointer"
               >
-                <Check className="w-3.5 h-3.5" />
-                <span>{editingExpense ? 'Salvar Alterações' : 'Cadastrar Despesa'}</span>
+                <Check className="w-4 h-4 stroke-[3]" />
+                <span>{editingExpense ? 'Salvar Alterações' : 'Cadastrar Dívida'}</span>
               </button>
             </div>
           </div>
