@@ -1,111 +1,83 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <!-- Background Gradient (Rich Deep Royal Purple) -->
-    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#4f12ba" />
-      <stop offset="40%" stop-color="#370a96" />
-      <stop offset="100%" stop-color="#1d0356" />
+      <stop offset="50%" stop-color="#370a96" />
+      <stop offset="100%" stop-color="#180348" />
     </linearGradient>
-
-    <!-- Card Gradient (Vibrant Violet to Cyan-Indigo) -->
     <linearGradient id="cardGrad" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#a855f7" />
       <stop offset="50%" stop-color="#7c3aed" />
       <stop offset="100%" stop-color="#4f46e5" />
     </linearGradient>
-
-    <!-- Wallet Gradient (3D Dark Purple Leather) -->
     <linearGradient id="walletGrad" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#2e0854" />
       <stop offset="100%" stop-color="#130226" />
     </linearGradient>
-
-    <!-- Wallet Flap Gradient -->
     <linearGradient id="flapGrad" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#3d0c6e" />
       <stop offset="100%" stop-color="#21043d" />
     </linearGradient>
-
-    <!-- Gold Gradients for Chip & Coins -->
     <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#fde047" />
       <stop offset="60%" stop-color="#eab308" />
       <stop offset="100%" stop-color="#a16207" />
     </linearGradient>
-
-    <!-- Drop Shadows -->
-    <filter id="deepShadow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="12" stdDeviation="12" flood-color="#080117" flood-opacity="0.75" />
-    </filter>
-    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="0" stdDeviation="10" flood-color="#a855f7" flood-opacity="0.5" />
-    </filter>
   </defs>
 
-  <!-- 1. FULL BACKGROUND (No transparent gap corners) -->
-  <rect width="512" height="512" rx="116" fill="url(#bgGrad)" />
-
-  <!-- Inner Ambient Border Highlight -->
+  <!-- Full Background -->
+  <rect width="512" height="512" rx="116" fill="url(#bg)" />
   <rect x="3" y="3" width="506" height="506" rx="113" fill="none" stroke="#a855f7" stroke-width="3" stroke-opacity="0.35" />
 
-  <!-- Glowing Light Arc / Orbit in Background -->
+  <!-- Background Orbit -->
   <path d="M 60 420 C 40 250 120 110 270 70 C 390 35 470 120 460 250 C 450 160 370 75 250 100 C 130 125 70 250 85 410 Z" fill="#ffffff" fill-opacity="0.2" />
 
-  <!-- 2. FLOATING NEON CREDIT CARD (Positioned gracefully behind wallet flap) -->
-  <g filter="url(#deepShadow)" transform="translate(256, 175) rotate(-10) translate(-130, -85)">
-    <!-- Card Body with Glowing Border -->
-    <rect x="0" y="0" width="260" height="165" rx="22" fill="url(#cardGrad)" stroke="#c084fc" stroke-width="3" filter="url(#glow)" />
-    
-    <!-- Magnetic/Design Line Header -->
-    <rect x="0" y="32" width="260" height="24" fill="#311068" fill-opacity="0.6" />
-
-    <!-- Gold EMV Chip -->
-    <rect x="28" y="72" width="46" height="36" rx="8" fill="url(#goldGrad)" stroke="#854d0e" stroke-width="2" />
-    <line x1="28" y1="84" x2="74" y2="84" stroke="#854d0e" stroke-width="1.5" />
-    <line x1="28" y1="96" x2="74" y2="96" stroke="#854d0e" stroke-width="1.5" />
-    <line x1="51" y1="72" x2="51" y2="108" stroke="#854d0e" stroke-width="1.5" />
-
-    <!-- Contactless Wave -->
-    <path d="M 90 78 A 15 15 0 0 1 90 102 M 100 70 A 26 26 0 0 1 100 110" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" />
-
-    <!-- Embossed Card Details -->
-    <rect x="28" y="128" width="130" height="10" rx="5" fill="#ffffff" fill-opacity="0.85" />
-    <rect x="190" y="128" width="44" height="10" rx="5" fill="#ffffff" fill-opacity="0.85" />
+  <!-- 1. Floating Card Shadow -->
+  <g transform="translate(130, 95) rotate(-10)">
+    <rect x="4" y="14" width="252" height="158" rx="22" fill="#070114" fill-opacity="0.6" />
+    <!-- Card Body -->
+    <rect x="0" y="0" width="252" height="158" rx="22" fill="url(#cardGrad)" stroke="#c084fc" stroke-width="3" />
+    <rect x="0" y="30" width="252" height="22" fill="#311068" fill-opacity="0.6" />
+    <!-- Chip -->
+    <rect x="26" y="68" width="44" height="34" rx="8" fill="url(#goldGrad)" stroke="#854d0e" stroke-width="2" />
+    <line x1="26" y1="80" x2="70" y2="80" stroke="#854d0e" stroke-width="1.5" />
+    <line x1="26" y1="90" x2="70" y2="90" stroke="#854d0e" stroke-width="1.5" />
+    <line x1="48" y1="68" x2="48" y2="102" stroke="#854d0e" stroke-width="1.5" />
+    <!-- Wave -->
+    <path d="M 85 74 A 14 14 0 0 1 85 96 M 94 66 A 24 24 0 0 1 94 104" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" />
+    <!-- Number Lines -->
+    <rect x="26" y="122" width="120" height="10" rx="5" fill="#ffffff" fill-opacity="0.85" />
+    <rect x="180" y="122" width="44" height="10" rx="5" fill="#ffffff" fill-opacity="0.85" />
   </g>
 
-  <!-- 3. 3D LEATHER WALLET (Front Container) -->
-  <g filter="url(#deepShadow)">
-    <!-- Main Wallet Pocket -->
-    <rect x="76" y="205" width="360" height="230" rx="38" fill="url(#walletGrad)" stroke="#7c3aed" stroke-width="4.5" />
+  <!-- 2. Wallet Shadow -->
+  <rect x="80" y="215" width="352" height="220" rx="38" fill="#050110" fill-opacity="0.7" />
+  <!-- Wallet Main Body -->
+  <rect x="80" y="200" width="352" height="220" rx="38" fill="url(#walletGrad)" stroke="#7c3aed" stroke-width="4.5" />
+  <rect x="88" y="208" width="336" height="204" rx="32" fill="none" stroke="#a855f7" stroke-width="2" stroke-dasharray="6 6" stroke-opacity="0.6" />
 
-    <!-- Stitching effect around edge -->
-    <rect x="84" y="213" width="344" height="214" rx="32" fill="none" stroke="#a855f7" stroke-width="2" stroke-dasharray="6 6" stroke-opacity="0.6" />
+  <!-- Wallet Flap with Depth -->
+  <path d="M 80 235 Q 256 270 432 235 L 432 310 C 432 385 385 420 256 420 C 127 420 80 385 80 310 Z" fill="url(#flapGrad)" stroke="#9333ea" stroke-width="3" />
 
-    <!-- Curved Wallet Flap with Depth -->
-    <path d="M 76 240 Q 256 275 436 240 L 436 320 C 436 395 385 435 256 435 C 127 435 76 395 76 320 Z" fill="url(#flapGrad)" stroke="#9333ea" stroke-width="3" />
+  <!-- Metallic Snap Clasp -->
+  <circle cx="256" cy="338" r="26" fill="url(#goldGrad)" stroke="#ffffff" stroke-width="3" />
+  <circle cx="256" cy="338" r="12" fill="#713f12" />
+  <path d="M 248 338 L 253 343 L 264 332" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
 
-    <!-- Metallic Circular Clasp / Snap Button -->
-    <circle cx="256" cy="345" r="26" fill="url(#goldGrad)" stroke="#ffffff" stroke-width="3" />
-    <circle cx="256" cy="345" r="12" fill="#713f12" />
+  <!-- 3. Floating 3D Gold Coins -->
+  <!-- Coin 1 ($) Shadow & Body -->
+  <circle cx="395" cy="148" r="42" fill="#060112" fill-opacity="0.6" />
+  <circle cx="395" cy="140" r="42" fill="url(#goldGrad)" stroke="#ffffff" stroke-width="3.5" />
+  <circle cx="395" cy="140" r="34" fill="none" stroke="#ca8a04" stroke-width="2" stroke-dasharray="4 3" />
+  <text x="395" y="156" font-family="Arial, sans-serif" font-size="46" font-weight="900" fill="#713f12" text-anchor="middle">$</text>
 
-    <!-- Checkmark on Clasp (Contas em Dia) -->
-    <path d="M 248 345 L 253 350 L 264 339" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
-  </g>
+  <!-- Coin 2 (R$) Shadow & Body -->
+  <circle cx="105" cy="386" r="34" fill="#060112" fill-opacity="0.6" />
+  <circle cx="105" cy="380" r="34" fill="url(#goldGrad)" stroke="#ffffff" stroke-width="3" />
+  <circle cx="105" cy="380" r="27" fill="none" stroke="#ca8a04" stroke-width="1.5" />
+  <text x="105" y="393" font-family="Arial, sans-serif" font-size="32" font-weight="900" fill="#713f12" text-anchor="middle">R$</text>
 
-  <!-- 4. FLOATING 3D GOLD COINS (Symbolizing Money & Savings) -->
-  <g filter="url(#deepShadow)">
-    <!-- Top-Right Main Dollar Coin -->
-    <circle cx="395" cy="145" r="42" fill="url(#goldGrad)" stroke="#ffffff" stroke-width="3.5" />
-    <circle cx="395" cy="145" r="34" fill="none" stroke="#ca8a04" stroke-width="2" stroke-dasharray="4 3" />
-    <text x="395" y="161" font-family="Arial, sans-serif" font-size="46" font-weight="900" fill="#713f12" text-anchor="middle">$</text>
-
-    <!-- Bottom-Left Real Coin -->
-    <circle cx="105" cy="380" r="34" fill="url(#goldGrad)" stroke="#ffffff" stroke-width="3" />
-    <circle cx="105" cy="380" r="27" fill="none" stroke="#ca8a04" stroke-width="1.5" />
-    <text x="105" y="393" font-family="Arial, sans-serif" font-size="32" font-weight="900" fill="#713f12" text-anchor="middle">R$</text>
-  </g>
-
-  <!-- 5. SPARKLE STARS -->
-  <path d="M 425 75 L 430 90 L 445 95 L 430 100 L 425 115 L 420 100 L 405 95 L 420 90 Z" fill="#fde047" />
-  <path d="M 85 145 L 88 155 L 98 158 L 88 161 L 85 171 L 82 161 L 72 158 L 82 155 Z" fill="#fde047" />
+  <!-- Sparkles -->
+  <path d="M 425 70 L 430 85 L 445 90 L 430 95 L 425 110 L 420 95 L 405 90 L 420 85 Z" fill="#fde047" />
+  <path d="M 85 140 L 88 150 L 98 153 L 88 156 L 85 166 L 82 156 L 72 153 L 82 150 Z" fill="#fde047" />
 </svg>
