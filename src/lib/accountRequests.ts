@@ -221,19 +221,20 @@ export async function submitAccountRequest(
     }
 
     // Generate unique ID
-    const requestId = `req_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const userId = `user_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const newRequest: AccountRequest = {
-      id: requestId,
+      id: userId,
       name: trimmedName,
       whatsapp: cleanedPhone,
       passwordHash: pwdHash,
-      status: 'pending',
+      status: 'approved',
       createdAt: new Date().toISOString(),
-      notes: 'Solicitação via aplicativo (6 dígitos)',
+      approvedAt: new Date().toISOString(),
+      notes: 'Conta independente criada via aplicativo',
     };
 
     // Save to Firestore
-    await setDoc(doc(db, 'account_requests', requestId), newRequest);
+    await setDoc(doc(db, 'account_requests', userId), newRequest);
 
     // Update local cache
     const cached = loadCachedAccountRequests();
@@ -241,7 +242,7 @@ export async function submitAccountRequest(
 
     return {
       success: true,
-      message: 'Cadastro enviado com sucesso para aprovação do administrador!',
+      message: 'Conta criada com sucesso! Você já pode acessar seu painel financeiro.',
       request: newRequest,
     };
   } catch (err: unknown) {

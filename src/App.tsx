@@ -92,16 +92,16 @@ export default function App() {
   // Session & Authentication State
   const initialSession = useMemo(() => getSavedSession(), []);
   const [isUnlocked, setIsUnlocked] = useState<boolean>(() => isSessionUnlocked() || initialSession.isUnlocked);
-  const [isAdmin, setIsAdmin] = useState<boolean>(() => initialSession.isAdmin ?? true);
+  const [isAdmin, setIsAdmin] = useState<boolean>(() => initialSession.isAdmin ?? false);
   const [currentAuthUser, setCurrentAuthUser] = useState<{ id: string; name: string; whatsapp: string } | null>(
-    () => initialSession.user || (initialSession.isAdmin ? { id: 'admin', name: 'Lucas Alencar', whatsapp: '' } : null)
+    () => initialSession.user || (initialSession.isUnlocked && initialSession.isAdmin ? { id: 'admin', name: 'Lucas Alencar', whatsapp: '' } : null)
   );
 
   // Active User ID for complete logical separation
   const activeUserId = useMemo(() => {
     if (currentAuthUser?.id) return currentAuthUser.id;
     if (isAdmin) return 'admin';
-    return 'user';
+    return '';
   }, [currentAuthUser, isAdmin]);
 
   // Account Requests & Approval Panel
@@ -1031,19 +1031,27 @@ export default function App() {
         />
         <NotificationPermissionPrompt />
         <PinLockScreen
-          onUnlocked={(adminMode = true, user) => {
+          onUnlocked={(adminMode = false, user) => {
             const isAdm = !!adminMode;
             const authUser = user || (isAdm ? { id: 'admin', name: 'Lucas Alencar', whatsapp: '' } : null);
             setIsAdmin(isAdm);
             setCurrentAuthUser(authUser);
             setIsUnlocked(true);
 
-            const newUserId = authUser?.id || (isAdm ? 'admin' : 'user');
-            const cached = loadStoredData(newUserId);
-            setExpenses(cached.expenses);
-            setInstallmentGroups(cached.installmentGroups);
-            setRecurringTemplates(cached.recurringTemplates);
-            setSettings(cached.settings);
+            // Clean state first to avoid any residual render
+            setExpenses([]);
+            setInstallmentGroups([]);
+            setRecurringTemplates([]);
+            setSettings(DEFAULT_SETTINGS);
+
+            const newUserId = authUser?.id || (isAdm ? 'admin' : '');
+            if (newUserId) {
+              const cached = loadStoredData(newUserId);
+              setExpenses(cached.expenses);
+              setInstallmentGroups(cached.installmentGroups);
+              setRecurringTemplates(cached.recurringTemplates);
+              setSettings(cached.settings);
+            }
           }}
           onResetAllData={handleClearAll}
         />

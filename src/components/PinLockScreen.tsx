@@ -86,6 +86,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
 
   // Success state after submitting registration
   const [regSuccessData, setRegSuccessData] = useState<{
+    id: string;
     name: string;
     whatsapp: string;
     message: string;
@@ -363,21 +364,22 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
     try {
       const res = await submitAccountRequest(regName, cleanPhone, regPin);
 
-      if (res.success) {
+      if (res.success && res.request) {
         setRegSuccessData({
+          id: res.request.id,
           name: regName.trim(),
           whatsapp: cleanPhone,
           message: res.message,
         });
-        toast.success('Cadastro enviado para aprovação do administrador!', {
-          icon: '🚀',
-          duration: 4500,
+        toast.success('Conta criada com sucesso!', {
+          icon: '🎉',
+          duration: 3500,
         });
       } else {
         toast.error(res.message);
       }
     } catch {
-      toast.error('Falha ao registrar solicitação. Verifique sua conexão.');
+      toast.error('Falha ao registrar conta. Verifique sua conexão.');
     } finally {
       setIsRegistering(false);
     }
@@ -651,13 +653,13 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                 </div>
 
                 <div>
-                  <h3 className="text-sm font-black text-slate-900">Cadastro Enviado!</h3>
+                  <h3 className="text-sm font-black text-slate-900">Conta Criada com Sucesso!</h3>
                   <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                    Olá, <strong className="text-slate-900">{regSuccessData.name}</strong>! Seu pedido de
-                    acesso foi enviado para o administrador.
+                    Olá, <strong className="text-slate-900">{regSuccessData.name}</strong>! Sua conta foi
+                    configurada de forma 100% independente e com banco de dados isolado e privativo.
                   </p>
-                  <p className="text-[11px] text-purple-700 mt-1 font-semibold">
-                    Assim que for aprovado, você entrará digitando diretamente o seu código de 6 dígitos ou biometria!
+                  <p className="text-[11px] text-emerald-700 mt-1 font-semibold">
+                    Suas contas e finanças ficam protegidas e acessíveis apenas pelo seu código de 6 dígitos.
                   </p>
                 </div>
 
@@ -669,29 +671,36 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                     </strong>
                   </div>
                   <div className="flex items-center justify-between text-slate-600">
-                    <span>Status:</span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 inline-flex items-center gap-1">
-                      <Clock className="w-2.5 h-2.5" />
-                      Aguardando Aprovação
+                    <span>Status da Conta:</span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
+                      <CheckCircle2 className="w-2.5 h-2.5" />
+                      Ativa & Pronta
                     </span>
                   </div>
                 </div>
 
-                {/* WhatsApp Direct Notification Link to Admin */}
-                <a
-                  href={getWhatsAppDirectLink(
-                    regSuccessData.whatsapp,
-                    `Olá! Acabei de criar meu cadastro no app Contas em Dia (Nome: ${regSuccessData.name}, WhatsApp: ${formatPhoneDisplay(
-                      regSuccessData.whatsapp
-                    )}) e aguardo a aprovação do meu código de 6 dígitos!`
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20 transition-all active:scale-95 cursor-pointer"
+                {/* Primary Action Button: Enter Account Directly */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const userData = {
+                      id: regSuccessData.id,
+                      name: regSuccessData.name,
+                      whatsapp: regSuccessData.whatsapp,
+                    };
+                    setSessionUnlocked(true);
+                    saveSession({
+                      isUnlocked: true,
+                      isAdmin: false,
+                      user: userData,
+                    });
+                    onUnlocked(false, userData);
+                  }}
+                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#581edb] to-[#6c28f0] hover:from-[#4d16c9] hover:to-[#5e1fe4] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-purple-600/25 transition-all active:scale-95 cursor-pointer"
                 >
-                  <MessageCircle className="w-4 h-4" />
-                  <span>Avisar Administrador no WhatsApp</span>
-                </a>
+                  <Sparkles className="w-4 h-4" />
+                  <span>Acessar Meu Painel Financeiro Agora</span>
+                </button>
 
                 <button
                   type="button"
@@ -703,7 +712,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                   className="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Voltar para o Teclado de 6 Dígitos</span>
+                  <span>Voltar para o Teclado de Entrada</span>
                 </button>
               </div>
             ) : (
