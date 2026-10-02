@@ -91,10 +91,12 @@ import { formatBRL } from './lib/constants';
 export default function App() {
   // Session & Authentication State
   const initialSession = useMemo(() => getSavedSession(), []);
-  const [isUnlocked, setIsUnlocked] = useState<boolean>(() => isSessionUnlocked() || initialSession.isUnlocked);
-  const [isAdmin, setIsAdmin] = useState<boolean>(() => initialSession.isAdmin ?? false);
+  const [isUnlocked, setIsUnlocked] = useState<boolean>(() => isSessionUnlocked() && initialSession.isUnlocked);
+  const [isAdmin, setIsAdmin] = useState<boolean>(
+    () => (isSessionUnlocked() && initialSession.isUnlocked ? (initialSession.isAdmin ?? false) : false)
+  );
   const [currentAuthUser, setCurrentAuthUser] = useState<{ id: string; name: string; whatsapp: string } | null>(
-    () => initialSession.user || (initialSession.isUnlocked && initialSession.isAdmin ? { id: 'admin', name: 'Lucas Alencar', whatsapp: '' } : null)
+    () => (isSessionUnlocked() && initialSession.isUnlocked ? initialSession.user || (initialSession.isAdmin ? { id: 'admin', name: 'Lucas Alencar', whatsapp: '' } : null) : null)
   );
 
   // Active User ID for complete logical separation
@@ -182,7 +184,13 @@ export default function App() {
 
   // 1. Initial Load & Switch of User Data (strictly scoped to activeUserId)
   useEffect(() => {
-    if (!isUnlocked || !activeUserId) return;
+    if (!isUnlocked || !activeUserId) {
+      setExpenses([]);
+      setInstallmentGroups([]);
+      setRecurringTemplates([]);
+      setSettings(DEFAULT_SETTINGS);
+      return;
+    }
 
     const cached = loadStoredData(activeUserId);
     setExpenses(cached.expenses);
