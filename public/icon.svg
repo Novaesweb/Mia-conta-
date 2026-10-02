@@ -1,47 +1,61 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#4f46e5" />
-      <stop offset="50%" stop-color="#6366f1" />
-      <stop offset="100%" stop-color="#10b981" />
+    <linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6d28d9" />
+      <stop offset="50%" stop-color="#4c1d95" />
+      <stop offset="100%" stop-color="#2e1065" />
     </linearGradient>
-    <linearGradient id="cardGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#1e1b4b" />
-      <stop offset="100%" stop-color="#0f172a" />
+    <linearGradient id="cardGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#a855f7" />
+      <stop offset="100%" stop-color="#6366f1" />
     </linearGradient>
-    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
-      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity="0.45" />
+    <linearGradient id="walletGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3b0764" />
+      <stop offset="100%" stop-color="#1e053a" />
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fde047" />
+      <stop offset="100%" stop-color="#ca8a04" />
+    </linearGradient>
+    <filter id="s1" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="12" stdDeviation="10" flood-color="#0f0224" flood-opacity="0.65" />
     </filter>
   </defs>
 
-  <!-- Background with rounded corners -->
-  <rect width="512" height="512" rx="115" fill="url(#bgGrad)" />
+  <rect width="512" height="512" rx="118" fill="url(#bg1)" />
+  <rect x="3" y="3" width="506" height="506" rx="115" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-opacity="0.2" />
 
-  <!-- Inner glowing border -->
-  <rect x="12" y="12" width="488" height="488" rx="103" fill="none" stroke="#ffffff" stroke-width="4" stroke-opacity="0.25" />
+  <!-- Background Orbit / Light Arc -->
+  <path d="M 80 400 C 60 260 120 140 260 90 C 380 50 460 140 450 260 C 440 180 360 100 240 120 C 140 140 90 260 100 400 Z" fill="#ffffff" fill-opacity="0.3" />
 
-  <!-- Main Financial Card / Shield Shape -->
-  <g filter="url(#shadow)">
-    <!-- Credit Card Shape -->
-    <rect x="96" y="140" width="320" height="200" rx="24" fill="url(#cardGrad)" stroke="#6366f1" stroke-width="6" />
-    <!-- Magnetic strip or header -->
-    <rect x="96" y="180" width="320" height="36" fill="#312e81" opacity="0.8" />
-    <!-- Chip -->
-    <rect x="136" y="240" width="54" height="42" rx="8" fill="#fbbf24" stroke="#d97706" stroke-width="3" />
-    <!-- Mini balance lines -->
-    <rect x="216" y="248" width="160" height="10" rx="5" fill="#94a3b8" />
-    <rect x="216" y="268" width="100" height="10" rx="5" fill="#64748b" />
+  <!-- 3D Wallet Body -->
+  <g filter="url(#s1)">
+    <rect x="90" y="160" width="332" height="240" rx="36" fill="url(#walletGrad)" stroke="#9333ea" stroke-width="4" />
+    <!-- Wallet Flap -->
+    <path d="M 90 196 Q 256 230 422 196 L 422 280 C 422 360 380 400 256 400 C 132 400 90 360 90 280 Z" fill="#2a0845" />
+    <circle cx="256" cy="300" r="24" fill="#c084fc" stroke="#ffffff" stroke-width="3" />
+    <circle cx="256" cy="300" r="10" fill="#581c87" />
   </g>
 
-  <!-- Green Checkmark Badge -->
-  <g filter="url(#shadow)">
-    <circle cx="360" cy="340" r="56" fill="#10b981" stroke="#ffffff" stroke-width="6" />
-    <path d="M336 340 L352 356 L384 324" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+  <!-- Floating Holographic Credit Card (Tilted) -->
+  <g filter="url(#s1)" transform="translate(130, 90) rotate(-12)">
+    <rect x="0" y="0" width="230" height="145" rx="20" fill="url(#cardGrad)" stroke="#e9d5ff" stroke-width="3" />
+    <!-- Gold Chip -->
+    <rect x="26" y="45" width="42" height="34" rx="8" fill="url(#goldGrad)" stroke="#a16207" stroke-width="2" />
+    <!-- Contactless Wave -->
+    <path d="M 85 52 A 16 16 0 0 1 85 72 M 95 44 A 28 28 0 0 1 95 80" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" />
+    <!-- Card Number lines -->
+    <rect x="26" y="105" width="120" height="10" rx="5" fill="#ffffff" fill-opacity="0.7" />
+    <rect x="170" y="105" width="34" height="10" rx="5" fill="#ffffff" fill-opacity="0.7" />
   </g>
 
-  <!-- Lock Icon Top Right -->
-  <g transform="translate(360, 110)">
-    <circle cx="0" cy="0" r="28" fill="#6366f1" stroke="#ffffff" stroke-width="3" />
-    <path d="M-8 -2 L-8 -8 A8 8 0 0 1 8 -8 L8 -2 M-10 -2 L10 -2 L10 10 L-10 10 Z" fill="#ffffff" />
+  <!-- Floating Gold Coins with Sparkles -->
+  <g filter="url(#s1)">
+    <!-- Coin 1 -->
+    <circle cx="380" cy="150" r="38" fill="url(#goldGrad)" stroke="#fef08a" stroke-width="4" />
+    <text x="380" y="166" font-family="Arial" font-size="42" font-weight="900" fill="#854d0e" text-anchor="middle">$</text>
+    <!-- Coin 2 -->
+    <circle cx="110" cy="340" r="32" fill="url(#goldGrad)" stroke="#fef08a" stroke-width="3" />
+    <text x="110" y="354" font-family="Arial" font-size="34" font-weight="900" fill="#854d0e" text-anchor="middle">R$</text>
   </g>
 </svg>

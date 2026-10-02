@@ -64,11 +64,14 @@ export const FintechHeader: React.FC<FintechHeaderProps> = ({
       <div className="flex items-center justify-between px-1 mb-4">
         {/* Left: Brand Icon & Greeting (Matching Screenshot) */}
         <div className="flex items-center gap-3">
-          {/* Stylized Purple Logo Squircle */}
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#6833e4] to-[#7942f7] flex items-center justify-center text-white shadow-md shadow-purple-600/30 shrink-0">
-            <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-            </svg>
+          {/* Official 3D App Icon Squircle */}
+          <div className="w-11 h-11 rounded-2xl overflow-hidden shadow-md shadow-purple-600/25 shrink-0 border border-purple-200/60 bg-white">
+            <img
+              src="/pwa-192x192.png"
+              alt="Contas em Dia Logo"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover"
+            />
           </div>
 
           <div>
