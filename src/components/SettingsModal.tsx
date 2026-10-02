@@ -51,6 +51,7 @@ interface SettingsModalProps {
   onForceSyncFirebase?: () => void;
   onOpenApprovals?: () => void;
   pendingApprovalsCount?: number;
+  isAdmin?: boolean;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -65,6 +66,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onForceSyncFirebase,
   onOpenApprovals,
   pendingApprovalsCount = 0,
+  isAdmin = false,
 }) => {
   const [income, setIncome] = useState(String(settings.monthlyIncome));
   const [intervalSecs, setIntervalSecs] = useState(String(settings.phraseIntervalSeconds || 60));
@@ -415,6 +417,37 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 Logs & Suporte
               </span>
             </button>
+
+            {/* Exclusive Admin Section: Lucas Alencar */}
+            {isAdmin && onOpenApprovals && (
+              <div className="pt-2 border-t border-purple-900/40 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-amber-400 flex items-center gap-1.5 uppercase tracking-wider">
+                    👑 Painel Admin (Lucas)
+                  </span>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold">
+                    Acesso Total
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenApprovals}
+                  className="w-full p-2.5 rounded-lg bg-gradient-to-r from-amber-600/30 to-purple-600/30 hover:from-amber-600/40 hover:to-purple-600/40 text-white border border-amber-500/40 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-amber-400" />
+                    <span>Gestão de Contas & Usuários</span>
+                  </div>
+                  {pendingApprovalsCount > 0 ? (
+                    <span className="bg-rose-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full animate-pulse">
+                      {pendingApprovalsCount} pendente(s)
+                    </span>
+                  ) : (
+                    <span className="text-slate-400 text-[11px] font-normal">Abrir painel</span>
+                  )}
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Firebase Cloud Sync Section */}

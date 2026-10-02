@@ -1196,6 +1196,7 @@ export default function App() {
         onForceSyncFirebase={handleForceSyncFirebase}
         onOpenApprovals={() => setIsApprovalPanelOpen(true)}
         pendingApprovalsCount={pendingRequestsCount}
+        isAdmin={isAdmin}
       />
 
       <ApprovalPanelModal

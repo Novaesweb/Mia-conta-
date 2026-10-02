@@ -79,9 +79,16 @@ export const FintechHeader: React.FC<FintechHeaderProps> = ({
           </div>
 
           <div>
-            <span className="text-xs sm:text-sm font-medium text-slate-400 block leading-tight">
-              Olá,
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs sm:text-sm font-medium text-slate-400 block leading-tight">
+                Olá,
+              </span>
+              {isAdmin && (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-black bg-gradient-to-r from-amber-500/20 to-purple-500/20 text-[#581edb] border border-purple-200 shadow-2xs">
+                  👑 Admin
+                </span>
+              )}
+            </div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight leading-tight">
               {userName}
             </h1>
