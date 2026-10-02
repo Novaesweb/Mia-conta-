@@ -243,18 +243,13 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
     try {
       const bioEnabled = isBiometricsEnabled();
       if (!bioEnabled) {
-        logAppError(
-          ERROR_CODES.BIO_UNSUPPORTED,
-          'Tentativa de biometria sem cadastro prévio'
-        );
-        toast(
-          '[ERR-BIO-001] Digite seu código de 6 dígitos uma vez para ativar a biometria nas próximas vezes.',
-          {
-            icon: '👆',
-            duration: 4500,
-          }
-        );
         setIsVerifying(false);
+        // Open the activation modal directly so user can type their 6 digits and activate!
+        setBiometricsPromptData({
+          pin: pin.length === 6 ? pin : '',
+          user: undefined as any,
+          pendingUnlock: () => {},
+        });
         return;
       }
 
@@ -265,12 +260,10 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
       }
 
       if (res.error) {
-        logAppError(ERROR_CODES.BIO_FAILED, 'Falha na verificação biométrica', res.error);
-        toast.error(`[ERR-BIO-003] ${res.error} (Se persistir, chame a TI)`, { duration: 4500 });
+        toast(res.error, { icon: '👆', duration: 3500 });
       }
-    } catch (err: unknown) {
-      logAppError(ERROR_CODES.SYS_UNEXPECTED, 'Exceção inesperada na biometria', err);
-      toast.error('[ERR-SYS-999] Falha no leitor biométrico. Use seu código de 6 dígitos ou chame a TI.');
+    } catch {
+      toast('Biometria indisponível. Use seu código de 6 dígitos para entrar.', { icon: '🔑' });
     } finally {
       setIsVerifying(false);
     }
@@ -821,19 +814,21 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
       {/* Bottom Spacer to balance perfectly inside 100dvh */}
       <div className="w-full shrink-0 h-1 sm:h-2" />
 
-      {/* Modal: Biometrics Activation Prompt after first successful 6-digit login */}
+      {/* Modal: Biometrics Activation Prompt */}
       {biometricsPromptData && (
         <BiometricsActivationModal
           isOpen={true}
           onClose={() => {
             const unlock = biometricsPromptData.pendingUnlock;
             setBiometricsPromptData(null);
-            unlock();
+            if (unlock) unlock();
           }}
           pin={biometricsPromptData.pin}
           user={biometricsPromptData.user}
-          onSuccess={() => {
+          onSuccess={(isAdmin, user) => {
             setIsBioEnabled(true);
+            setBiometricsPromptData(null);
+            onUnlocked(isAdmin, user);
           }}
         />
       )}

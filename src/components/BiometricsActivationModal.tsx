@@ -1,49 +1,96 @@
 import React, { useState } from 'react';
-import { Fingerprint, ShieldCheck, X, Sparkles } from 'lucide-react';
+import { Fingerprint, ShieldCheck, X, KeyRound, CheckCircle2, Lock } from 'lucide-react';
 import { registerBiometrics, setBiometricsPromptDismissed } from '../lib/biometrics';
+import { verify6DigitPinAccess, saveSession } from '../lib/accountRequests';
+import { setSessionUnlocked } from '../lib/pinAuth';
 import toast from 'react-hot-toast';
 
 interface BiometricsActivationModalProps {
   isOpen: boolean;
   onClose: () => void;
-  pin: string;
-  user: {
+  pin?: string;
+  user?: {
     id: string;
     name: string;
     whatsapp?: string;
     isAdmin: boolean;
   };
-  onSuccess?: () => void;
+  onSuccess?: (isAdmin: boolean, user?: { id: string; name: string; whatsapp: string }) => void;
 }
 
 export const BiometricsActivationModal: React.FC<BiometricsActivationModalProps> = ({
   isOpen,
   onClose,
-  pin,
-  user,
+  pin: initialPin,
+  user: initialUser,
   onSuccess,
 }) => {
+  const [pin, setPin] = useState(initialPin || '');
   const [isActivating, setIsActivating] = useState(false);
   const [dontAskAgain, setDontAskAgain] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
   if (!isOpen) return null;
 
-  const handleActivate = async () => {
+  const handleActivateWithPin = async (codeToUse: string) => {
+    if (!codeToUse || codeToUse.length !== 6) {
+      setErrorMessage('Digite seu código de 6 dígitos para vincular a biometria.');
+      return;
+    }
+
     setIsActivating(true);
+    setErrorMessage('');
+
     try {
-      const res = await registerBiometrics(pin, user);
+      // 1. Verify PIN if user info wasn't pre-passed
+      let targetUser = initialUser;
+      let targetIsAdmin = initialUser?.isAdmin ?? false;
+
+      if (!targetUser) {
+        const verifyResult = await verify6DigitPinAccess(codeToUse);
+        if (!verifyResult.success) {
+          if (verifyResult.reason === 'pending') {
+            setErrorMessage('Este cadastro está aguardando aprovação do administrador.');
+          } else if (verifyResult.reason === 'rejected') {
+            setErrorMessage('Este cadastro não foi aprovado pelo administrador.');
+          } else {
+            setErrorMessage('Código de 6 dígitos incorreto.');
+          }
+          setIsActivating(false);
+          return;
+        }
+
+        targetIsAdmin = verifyResult.isAdmin;
+        targetUser = {
+          id: verifyResult.user?.id || (verifyResult.isAdmin ? 'admin' : 'user'),
+          name: verifyResult.user?.name || (verifyResult.isAdmin ? 'Lucas Alencar' : 'Usuário'),
+          whatsapp: verifyResult.user?.whatsapp,
+          isAdmin: verifyResult.isAdmin,
+        };
+      }
+
+      // 2. Register biometrics on the device
+      const res = await registerBiometrics(codeToUse, targetUser);
       if (res.success) {
+        setSessionUnlocked(true);
+        saveSession({
+          isUnlocked: true,
+          isAdmin: targetIsAdmin,
+          user: targetUser,
+        });
+
         toast.success('Desbloqueio por biometria ativado com sucesso!', {
           icon: '🔐',
           duration: 3500,
         });
-        onSuccess?.();
+
+        onSuccess?.(targetIsAdmin, targetUser);
         onClose();
       } else {
-        toast.error(res.message || 'Não foi possível ativar a biometria.');
+        setErrorMessage(res.message || 'Não foi possível ativar a biometria.');
       }
     } catch {
-      toast.error('Erro ao configurar biometria no dispositivo.');
+      setErrorMessage('Erro ao configurar biometria no dispositivo.');
     } finally {
       setIsActivating(false);
     }
@@ -74,33 +121,72 @@ export const BiometricsActivationModal: React.FC<BiometricsActivationModalProps>
 
         <div>
           <h3 className="text-lg font-black text-slate-900">
-            Ativar Desbloqueio por Biometria?
+            {initialPin ? 'Ativar Desbloqueio por Biometria?' : 'Configurar Entrada por Digital / Face ID'}
           </h3>
           <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
-            Use sua <strong>digital</strong> ou <strong>Face ID</strong> para entrar no Contas em Dia de forma rápida e segura, sem precisar digitar seu código de 6 dígitos toda vez.
+            {initialPin
+              ? 'Use sua digital ou Face ID para entrar rapidamente nas próximas vezes sem precisar digitar o código de 6 dígitos toda vez.'
+              : 'Para vincular sua biometria com segurança, digite seu código de 6 dígitos uma única vez:'}
           </p>
         </div>
 
+        {/* PIN Input field if not pre-passed */}
+        {!initialPin && (
+          <div className="space-y-1.5 text-left">
+            <label className="block text-[11px] font-bold text-slate-700">
+              Seu Código de 6 Dígitos
+            </label>
+            <div className="relative">
+              <KeyRound className="w-4 h-4 text-purple-600 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                value={pin}
+                onChange={(e) => {
+                  setErrorMessage('');
+                  setPin(e.target.value.replace(/\D/g, '').slice(0, 6));
+                }}
+                placeholder="•••••• (6 números)"
+                className="w-full bg-purple-50/50 border border-purple-200 rounded-xl pl-9 pr-3 py-2 text-sm text-slate-900 font-mono tracking-widest focus:outline-none focus:border-[#6332ec] focus:bg-white transition-colors"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Error Message */}
+        {errorMessage && (
+          <div className="p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+            {errorMessage}
+          </div>
+        )}
+
+        {/* Security badge */}
         <div className="p-3 bg-purple-50/60 rounded-xl border border-purple-100 text-left text-xs text-purple-900 space-y-1">
           <div className="flex items-center gap-1.5 font-bold">
             <ShieldCheck className="w-4 h-4 text-[#6332ec] shrink-0" />
             <span>100% Seguro e Nativo</span>
           </div>
           <p className="text-[11px] text-purple-800/90 leading-tight">
-            Seus dados biométricos nunca saem do seu celular. O código de 6 dígitos continuará funcionando sempre.
+            Seus dados biométricos ficam apenas no seu celular. O código de 6 dígitos continuará funcionando sempre.
           </p>
         </div>
 
+        {/* Actions */}
         <div className="flex flex-col gap-2 pt-1">
           <button
             type="button"
-            onClick={handleActivate}
-            disabled={isActivating}
+            onClick={() => handleActivateWithPin(pin)}
+            disabled={isActivating || (!initialPin && pin.length !== 6)}
             className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#581edb] to-[#6c28f0] hover:from-[#4d16c9] hover:to-[#5e1fe4] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-purple-600/25 active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
           >
             <Fingerprint className="w-4 h-4" />
             <span>
-              {isActivating ? 'Verificando dispositivo...' : 'Ativar Biometria no Celular'}
+              {isActivating
+                ? 'Verificando dispositivo...'
+                : initialPin
+                ? 'Ativar Biometria no Celular'
+                : 'Vincular Biometria & Entrar'}
             </span>
           </button>
 
@@ -114,15 +200,17 @@ export const BiometricsActivationModal: React.FC<BiometricsActivationModalProps>
           </button>
         </div>
 
-        <label className="flex items-center justify-center gap-2 text-[11px] text-slate-500 cursor-pointer select-none pt-1">
-          <input
-            type="checkbox"
-            checked={dontAskAgain}
-            onChange={(e) => setDontAskAgain(e.target.checked)}
-            className="rounded text-[#6332ec] focus:ring-[#6332ec]"
-          />
-          <span>Não perguntar novamente</span>
-        </label>
+        {initialPin && (
+          <label className="flex items-center justify-center gap-2 text-[11px] text-slate-500 cursor-pointer select-none pt-1">
+            <input
+              type="checkbox"
+              checked={dontAskAgain}
+              onChange={(e) => setDontAskAgain(e.target.checked)}
+              className="rounded text-[#6332ec] focus:ring-[#6332ec]"
+            />
+            <span>Não perguntar novamente</span>
+          </label>
+        )}
       </div>
     </div>
   );
