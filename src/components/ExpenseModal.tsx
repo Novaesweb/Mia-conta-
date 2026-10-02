@@ -607,19 +607,26 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-slate-300 font-bold text-xs mb-1">
-                    Nº de Parcelas *
+                    Nº de Parcelas (Qualquer quantidade) *
                   </label>
-                  <select
-                    value={installmentsCount}
-                    onChange={(e) => handleInstallmentsCountChange(Number(e.target.value))}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-sm text-white focus:outline-none focus:border-[#6332ec]"
-                  >
-                    {Array.from({ length: 47 }, (_, i) => i + 2).map((num) => (
-                      <option key={num} value={num}>
-                        {num}x parcelas
-                      </option>
-                    ))}
-                  </select>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      min={2}
+                      step={1}
+                      required
+                      placeholder="Ex: 2, 7, 12, 24..."
+                      value={installmentsCount || ''}
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value, 10);
+                        handleInstallmentsCountChange(isNaN(val) ? 0 : val);
+                      }}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm font-black text-white focus:outline-none focus:border-[#6332ec]"
+                    />
+                    <span className="absolute right-3 top-2 text-xs font-bold text-purple-300 pointer-events-none">
+                      {installmentsCount}x vezes
+                    </span>
+                  </div>
                 </div>
 
                 <div>
@@ -649,6 +656,25 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
                     )}
                   </div>
                 </div>
+              </div>
+
+              {/* Quick Count Presets */}
+              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
+                <span className="text-[10px] text-slate-400 font-semibold mr-1 shrink-0">Atalhos:</span>
+                {[2, 3, 4, 5, 6, 7, 8, 10, 12, 18, 24, 36, 48].map((num) => (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => handleInstallmentsCountChange(num)}
+                    className={`px-2 py-0.5 rounded-lg text-[10px] font-bold transition-all cursor-pointer shrink-0 ${
+                      installmentsCount === num
+                        ? 'bg-[#6332ec] text-white shadow-xs'
+                        : 'bg-slate-900 text-slate-400 hover:text-white hover:bg-slate-800'
+                    }`}
+                  >
+                    {num}x
+                  </button>
+                ))}
               </div>
 
               {/* Summary */}

@@ -324,19 +324,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             {progress.cleanTitle}
                           </span>
 
-                          {/* Indicator [Pagas]/[Restantes] below the name */}
+                          {/* Indicator PARCELA ATUAL / TOTAL DE PARCELAS below the name */}
                           {progress.isInstallment && (
                             <div className="flex items-center gap-1 mt-0.5 flex-wrap">
                               <span className="inline-flex items-center px-1.5 py-0.2 rounded-md bg-purple-100 text-[#6332ec] text-[10px] font-black font-mono">
                                 {progress.progressText}
                               </span>
-                              {progress.isFullyPaid ? (
+                              {progress.isFullyPaid && (
                                 <span className="text-[9px] font-bold text-emerald-600 bg-emerald-50 px-1 py-0.2 rounded border border-emerald-200">
                                   ✓ Paga
-                                </span>
-                              ) : (
-                                <span className="text-[9px] font-medium text-slate-400">
-                                  ({progress.paidCount}p / {progress.remainingCount}r)
                                 </span>
                               )}
                             </div>

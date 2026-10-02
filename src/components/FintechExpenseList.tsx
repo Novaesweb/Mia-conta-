@@ -304,20 +304,16 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
                       <Edit2 className="w-3 h-3 opacity-0 group-hover/item:opacity-70 text-[#6332ec] shrink-0 transition-opacity" />
                     </h4>
 
-                    {/* Progress Indicator [Pagas]/[Restantes] placed right BELOW the name */}
+                    {/* Progress Indicator PARCELA ATUAL / TOTAL DE PARCELAS */}
                     {progress.isInstallment && (
                       <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                         <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-purple-50 text-[#6332ec] border border-purple-200/80 text-[11px] font-black tracking-wide font-mono">
                           {progress.progressText}
                         </span>
-                        {progress.isFullyPaid ? (
+                        {progress.isFullyPaid && (
                           <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md border border-emerald-200">
                             <Check className="w-3 h-3 stroke-[3]" />
                             <span>Totalmente Paga</span>
-                          </span>
-                        ) : (
-                          <span className="text-[10px] font-semibold text-slate-400">
-                            ({progress.paidCount} paga{progress.paidCount === 1 ? '' : 's'} • {progress.remainingCount} restante{progress.remainingCount === 1 ? '' : 's'})
                           </span>
                         )}
                       </div>

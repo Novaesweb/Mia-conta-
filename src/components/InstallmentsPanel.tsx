@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { InstallmentGroup, Expense } from '../types';
 import { formatBRL, formatISODateToBR, CATEGORY_COLORS } from '../lib/constants';
+import { getGroupProgressInfo } from '../lib/installmentProgress';
 
 interface InstallmentsPanelProps {
   groups: InstallmentGroup[];
@@ -153,6 +154,7 @@ export const InstallmentsPanel: React.FC<InstallmentsPanelProps> = ({
             const percentage = total > 0 ? Math.round((paidCount / total) * 100) : 0;
             const isCompleted = paidCount >= total;
             const catColor = CATEGORY_COLORS[group.category] || CATEGORY_COLORS['Outros'];
+            const progress = getGroupProgressInfo(group, expenses);
 
             return (
               <div
@@ -175,10 +177,10 @@ export const InstallmentsPanel: React.FC<InstallmentsPanelProps> = ({
                       )}
                     </div>
 
-                    {/* Indicator [Pagas]/[Restantes] below the name */}
+                    {/* Indicator PARCELA ATUAL / TOTAL DE PARCELAS */}
                     <div className="flex items-center gap-2 mt-1">
                       <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-purple-950/60 text-purple-300 border border-purple-800 text-[11px] font-black font-mono tracking-wide">
-                        {paidCount}/{Math.max(0, total - paidCount)}
+                        {progress.progressText}
                       </span>
                       <span
                         className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${catColor.badge} border ${catColor.border}`}
@@ -205,7 +207,7 @@ export const InstallmentsPanel: React.FC<InstallmentsPanelProps> = ({
                 <div className="mt-3.5 space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-slate-400 font-medium">
-                      Progresso: <span className="text-purple-300 font-bold font-mono">{paidCount}/{Math.max(0, total - paidCount)}</span> ({paidCount} paga{paidCount === 1 ? '' : 's'}, {Math.max(0, total - paidCount)} restante{Math.max(0, total - paidCount) === 1 ? '' : 's'})
+                      Andamento: <span className="text-purple-300 font-bold font-mono">{progress.progressText}</span> (Parcela {progress.currentInstallment} de {progress.totalInstallments})
                     </span>
                     <span className="text-indigo-400 font-semibold">{percentage}%</span>
                   </div>

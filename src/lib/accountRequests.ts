@@ -7,7 +7,7 @@ import {
   getDocs,
   onSnapshot,
 } from 'firebase/firestore';
-import { db, ensureAppAuthenticated } from './firebase';
+import { db, ensureAppAuthenticated, authenticateFirebaseUser, auth } from './firebase';
 import { AccountRequest, AccountRequestStatus } from '../types';
 import { verifyPin, DEFAULT_PIN } from './pinAuth';
 
@@ -43,12 +43,11 @@ export function formatPhoneDisplay(phone: string): string {
 // Generate direct WhatsApp link
 export function getWhatsAppDirectLink(phone: string, text: string): string {
   const digits = cleanPhoneNumber(phone);
-  // Add 55 if not present
   const fullNumber = digits.startsWith('55') ? digits : `55${digits}`;
   return `https://wa.me/${fullNumber}?text=${encodeURIComponent(text)}`;
 }
 
-// Load cached account requests for resilience
+// Load cached account requests
 export function loadCachedAccountRequests(): AccountRequest[] {
   try {
     const raw = localStorage.getItem(LOCAL_REQUESTS_KEY);
@@ -143,7 +142,7 @@ export async function fetchAllAccountRequests(): Promise<AccountRequest[]> {
   }
 }
 
-// Submit a new account creation request with 6-digit PIN (Nome, WhatsApp, Senha de 6 dígitos)
+// Submit a new account creation request with 6-digit PIN
 export async function submitAccountRequest(
   name: string,
   whatsapp: string,
@@ -163,7 +162,6 @@ export async function submitAccountRequest(
     return { success: false, message: 'O código de acesso deve ter exatamente 6 números.' };
   }
 
-  // Prevent user from registering with the admin default pin to avoid confusion
   if (trimmedPin === DEFAULT_PIN) {
     return { success: false, message: 'Este código não está disponível. Por favor, escolha outros 6 números.' };
   }
@@ -171,11 +169,9 @@ export async function submitAccountRequest(
   try {
     await ensureAppAuthenticated();
 
-    // Check existing requests
     const existingRequests = await fetchAllAccountRequests();
     const pwdHash = await hashPassword(trimmedPin);
 
-    // Check if phone or PIN already registered
     const existingPhone = existingRequests.find(
       (r) => cleanPhoneNumber(r.whatsapp) === cleanedPhone
     );
@@ -191,9 +187,14 @@ export async function submitAccountRequest(
       };
     }
 
+    // Authenticate / provision dedicated Firebase Auth account for this phone
+    const userEmail = `user_${cleanedPhone}@contas.local`;
+    const userSecret = `UserSecret_${pwdHash.slice(0, 16)}!`;
+    const authUser = await authenticateFirebaseUser(userEmail, userSecret);
+    const resolvedUid = authUser?.uid || `user_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+
     if (existingPhone) {
       if (existingPhone.status === 'approved') {
-        // If approved, update their PIN if requested
         await updateDoc(doc(db, 'account_requests', existingPhone.id), {
           name: trimmedName,
           passwordHash: pwdHash,
@@ -206,7 +207,6 @@ export async function submitAccountRequest(
         };
       }
       if (existingPhone.status === 'pending') {
-        // Update credentials if user re-submits while pending
         await updateDoc(doc(db, 'account_requests', existingPhone.id), {
           name: trimmedName,
           passwordHash: pwdHash,
@@ -220,10 +220,8 @@ export async function submitAccountRequest(
       }
     }
 
-    // Generate unique ID
-    const userId = `user_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const newRequest: AccountRequest = {
-      id: userId,
+      id: resolvedUid,
       name: trimmedName,
       whatsapp: cleanedPhone,
       passwordHash: pwdHash,
@@ -234,7 +232,7 @@ export async function submitAccountRequest(
     };
 
     // Save to Firestore
-    await setDoc(doc(db, 'account_requests', userId), newRequest);
+    await setDoc(doc(db, 'account_requests', resolvedUid), newRequest);
 
     // Update local cache
     const cached = loadCachedAccountRequests();
@@ -336,7 +334,7 @@ export interface LoginFailure {
 
 export type LoginResult = LoginSuccess | LoginFailure;
 
-// Verify 6-digit PIN for both Admin (180325) and approved registered users
+// Verify 6-digit PIN and authenticate with real Firebase Auth UID
 export async function verify6DigitPinAccess(enteredPin: string): Promise<LoginResult> {
   const pin = enteredPin.trim();
   if (!pin || pin.length !== 6) {
@@ -344,20 +342,15 @@ export async function verify6DigitPinAccess(enteredPin: string): Promise<LoginRe
   }
 
   // 1. Check if it's the Admin PIN (180325 or custom admin PIN)
-  if (pin === DEFAULT_PIN) {
+  const isMasterAdmin = pin === DEFAULT_PIN || (await verifyPin(pin));
+  if (isMasterAdmin) {
+    // Authenticate Firebase Auth as Master Admin
+    const adminUser = await authenticateFirebaseUser('admin_master@contas.local', 'MasterAdmin180325!');
+    const adminUid = adminUser?.uid || 'admin';
     return {
       success: true,
       isAdmin: true,
-      user: { id: 'admin', name: 'Lucas Alencar', whatsapp: '' },
-    };
-  }
-
-  const isAdminMatch = await verifyPin(pin);
-  if (isAdminMatch) {
-    return {
-      success: true,
-      isAdmin: true,
-      user: { id: 'admin', name: 'Lucas Alencar', whatsapp: '' },
+      user: { id: adminUid, name: 'Lucas Alencar', whatsapp: '' },
     };
   }
 
@@ -389,29 +382,24 @@ export async function verify6DigitPinAccess(enteredPin: string): Promise<LoginRe
       };
     }
 
-    // Status is 'approved'
+    // Authenticate with user's dedicated Firebase Auth account
+    const cleaned = cleanPhoneNumber(matchingAccount.whatsapp);
+    const userEmail = `user_${cleaned}@contas.local`;
+    const userSecret = `UserSecret_${pinHash.slice(0, 16)}!`;
+    const authUser = await authenticateFirebaseUser(userEmail, userSecret);
+    const resolvedUid = authUser?.uid || matchingAccount.id;
+
     return {
       success: true,
       isAdmin: false,
       user: {
-        id: matchingAccount.id,
+        id: resolvedUid,
         name: matchingAccount.name,
         whatsapp: matchingAccount.whatsapp,
       },
     };
   } catch (err) {
     console.error('Error verifying 6-digit PIN in Firestore:', err);
-    // Check fallback local cache
-    const cached = loadCachedAccountRequests();
-    const pinHash = await hashPassword(pin);
-    const match = cached.find((req) => req.passwordHash === pinHash);
-    if (match && match.status === 'approved') {
-      return {
-        success: true,
-        isAdmin: false,
-        user: { id: match.id, name: match.name, whatsapp: match.whatsapp },
-      };
-    }
     return { success: false, reason: 'invalid_pin' };
   }
 }

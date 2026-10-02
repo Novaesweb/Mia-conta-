@@ -14,7 +14,7 @@ const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 
-// Dedicated app persistence credentials linked to the 6-digit access model
+// Dedicated app bootstrap credentials for system initialization
 const APP_EMAIL = 'appuser@contas.local';
 const APP_SECRET = 'Senha180325!';
 
@@ -43,6 +43,34 @@ export async function ensureAppAuthenticated(): Promise<User | null> {
     console.error('Failed to authenticate with Firebase:', err);
     return null;
   }
+}
+
+export async function authenticateFirebaseUser(email: string, pass: string): Promise<User | null> {
+  try {
+    const cred = await signInWithEmailAndPassword(auth, email, pass);
+    return cred.user;
+  } catch (err: unknown) {
+    const firebaseErr = err as { code?: string };
+    if (
+      firebaseErr?.code === 'auth/user-not-found' ||
+      firebaseErr?.code === 'auth/invalid-credential' ||
+      firebaseErr?.code === 'auth/invalid-login-credentials'
+    ) {
+      try {
+        const newCred = await createUserWithEmailAndPassword(auth, email, pass);
+        return newCred.user;
+      } catch (createErr) {
+        console.error('Failed to create Firebase user for credentials:', createErr);
+        return null;
+      }
+    }
+    console.error('Firebase Auth sign in error:', err);
+    return null;
+  }
+}
+
+export function getAuthenticatedUid(): string {
+  return auth.currentUser?.uid || '';
 }
 
 export async function loginAnonymously(): Promise<User | null> {

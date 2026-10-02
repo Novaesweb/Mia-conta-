@@ -339,19 +339,15 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                       </span>
                     </div>
 
-                    {/* Progress Indicator [Pagas]/[Restantes] placed right BELOW the name */}
+                    {/* Progress Indicator PARCELA ATUAL / TOTAL DE PARCELAS */}
                     {progress.isInstallment && (
                       <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                         <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-purple-950/60 text-purple-300 border border-purple-800 text-[11px] font-black font-mono tracking-wide">
                           {progress.progressText}
                         </span>
-                        {progress.isFullyPaid ? (
+                        {progress.isFullyPaid && (
                           <span className="text-[10px] font-bold text-emerald-400 bg-emerald-950/50 px-1.5 py-0.5 rounded-md border border-emerald-800">
                             ✓ Totalmente Paga
-                          </span>
-                        ) : (
-                          <span className="text-[10px] font-medium text-slate-400">
-                            ({progress.paidCount} paga{progress.paidCount === 1 ? '' : 's'}, {progress.remainingCount} restante{progress.remainingCount === 1 ? '' : 's'})
                           </span>
                         )}
                       </div>

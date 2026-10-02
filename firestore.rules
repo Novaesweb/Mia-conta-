@@ -21,7 +21,7 @@ service cloud.firestore {
     }
 
     function isOwner(userId) {
-      return isSignedIn() && isValidId(userId);
+      return isSignedIn() && request.auth.uid == userId && isValidId(userId);
     }
 
     function incoming() {
@@ -33,13 +33,13 @@ service cloud.firestore {
     }
 
     // --- Entity Validations ---
-    function isValidUser(data, userId) {
-      return data.uid == userId &&
+    function isValidUser(data, authUid) {
+      return data.uid == authUid &&
              data.name is string && data.name.size() > 0 && data.name.size() <= 100;
     }
 
-    function isValidExpense(data, userId) {
-      return data.userId == userId &&
+    function isValidExpense(data, authUid) {
+      return data.userId == authUid &&
              data.description is string && data.description.size() > 0 && data.description.size() <= 200 &&
              data.amount is number && data.amount >= 0 &&
              data.dueDate is string && data.dueDate.size() <= 25 &&
@@ -50,8 +50,8 @@ service cloud.firestore {
              data.type in ['single', 'installment', 'recurring'];
     }
 
-    function isValidInstallmentGroup(data, userId) {
-      return data.userId == userId &&
+    function isValidInstallmentGroup(data, authUid) {
+      return data.userId == authUid &&
              data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
              data.totalAmount is number && data.totalAmount >= 0 &&
              data.installmentAmount is number && data.installmentAmount >= 0 &&
@@ -60,16 +60,16 @@ service cloud.firestore {
              data.status in ['active', 'completed'];
     }
 
-    function isValidRecurringTemplate(data, userId) {
-      return data.userId == userId &&
+    function isValidRecurringTemplate(data, authUid) {
+      return data.userId == authUid &&
              data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
              data.amount is number && data.amount >= 0 &&
              data.dueDay is number && data.dueDay >= 1 && data.dueDay <= 31 &&
              data.active is bool;
     }
 
-    function isValidSettings(data, userId) {
-      return data.userId == userId &&
+    function isValidSettings(data, authUid) {
+      return data.userId == authUid &&
              data.monthlyIncome is number && data.monthlyIncome >= 0 &&
              data.currency is string && data.currency.size() <= 10;
     }
@@ -92,21 +92,21 @@ service cloud.firestore {
       allow delete: if isSignedIn() && isValidId(requestId);
     }
 
-    // --- User Collections (ABAC: Scoped strictly per user, prevents userId tampering on update) ---
+    // --- User Collections (ABAC: Scoped EXCLUSIVELY to request.auth.uid) ---
     match /users/{userId} {
       // 1. User Profile Document
       allow get: if isOwner(userId);
       allow list: if isOwner(userId);
-      allow create: if isOwner(userId) && isValidUser(incoming(), userId);
-      allow update: if isOwner(userId) && isValidUser(incoming(), userId) && incoming().uid == existing().uid;
+      allow create: if isOwner(userId) && isValidUser(incoming(), request.auth.uid);
+      allow update: if isOwner(userId) && isValidUser(incoming(), request.auth.uid) && incoming().uid == existing().uid && incoming().uid == request.auth.uid;
       allow delete: if isOwner(userId);
 
       // 2. Expenses Subcollection
       match /expenses/{expenseId} {
         allow get: if isOwner(userId) && isValidId(expenseId);
         allow list: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidId(expenseId) && isValidExpense(incoming(), userId);
-        allow update: if isOwner(userId) && isValidId(expenseId) && isValidExpense(incoming(), userId) && incoming().userId == existing().userId;
+        allow create: if isOwner(userId) && isValidId(expenseId) && isValidExpense(incoming(), request.auth.uid);
+        allow update: if isOwner(userId) && isValidId(expenseId) && isValidExpense(incoming(), request.auth.uid) && incoming().userId == existing().userId && incoming().userId == request.auth.uid;
         allow delete: if isOwner(userId) && isValidId(expenseId);
       }
 
@@ -114,8 +114,8 @@ service cloud.firestore {
       match /installmentGroups/{groupId} {
         allow get: if isOwner(userId) && isValidId(groupId);
         allow list: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidId(groupId) && isValidInstallmentGroup(incoming(), userId);
-        allow update: if isOwner(userId) && isValidId(groupId) && isValidInstallmentGroup(incoming(), userId) && incoming().userId == existing().userId;
+        allow create: if isOwner(userId) && isValidId(groupId) && isValidInstallmentGroup(incoming(), request.auth.uid);
+        allow update: if isOwner(userId) && isValidId(groupId) && isValidInstallmentGroup(incoming(), request.auth.uid) && incoming().userId == existing().userId && incoming().userId == request.auth.uid;
         allow delete: if isOwner(userId) && isValidId(groupId);
       }
 
@@ -123,16 +123,16 @@ service cloud.firestore {
       match /recurringTemplates/{templateId} {
         allow get: if isOwner(userId) && isValidId(templateId);
         allow list: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidId(templateId) && isValidRecurringTemplate(incoming(), userId);
-        allow update: if isOwner(userId) && isValidId(templateId) && isValidRecurringTemplate(incoming(), userId) && incoming().userId == existing().userId;
+        allow create: if isOwner(userId) && isValidId(templateId) && isValidRecurringTemplate(incoming(), request.auth.uid);
+        allow update: if isOwner(userId) && isValidId(templateId) && isValidRecurringTemplate(incoming(), request.auth.uid) && incoming().userId == existing().userId && incoming().userId == request.auth.uid;
         allow delete: if isOwner(userId) && isValidId(templateId);
       }
 
       // 5. Financial Settings Document
       match /settings/financial {
         allow get: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidSettings(incoming(), userId);
-        allow update: if isOwner(userId) && isValidSettings(incoming(), userId) && incoming().userId == existing().userId;
+        allow create: if isOwner(userId) && isValidSettings(incoming(), request.auth.uid);
+        allow update: if isOwner(userId) && isValidSettings(incoming(), request.auth.uid) && incoming().userId == existing().userId && incoming().userId == request.auth.uid;
         allow delete: if isOwner(userId);
       }
     }

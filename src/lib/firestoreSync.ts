@@ -9,7 +9,7 @@ import {
   getDocs,
   getDoc,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from './firebase';
+import { db, auth, handleFirestoreError, OperationType, ensureAppAuthenticated } from './firebase';
 import { Expense, InstallmentGroup, RecurringTemplate, UserFinancialSettings } from '../types';
 import { User } from 'firebase/auth';
 
@@ -28,13 +28,18 @@ function cleanObject<T extends Record<string, any>>(obj: T): Record<string, any>
   return result;
 }
 
+function getSafeUid(userId: string): string {
+  return auth.currentUser?.uid || userId;
+}
+
 export async function syncUserProfile(user: User): Promise<void> {
-  const path = `users/${user.uid}`;
+  const uid = user.uid;
+  const path = `users/${uid}`;
   try {
     await setDoc(
-      doc(db, 'users', user.uid),
+      doc(db, 'users', uid),
       cleanObject({
-        uid: user.uid,
+        uid,
         name: user.displayName || user.email?.split('@')[0] || 'Usuário',
         email: user.email || 'appuser@contas.local',
         photoURL: user.photoURL || '',
@@ -56,12 +61,13 @@ export function subscribeToUserData(
     onSettings: (settings: UserFinancialSettings) => void;
   }
 ): () => void {
+  const safeUid = getSafeUid(userId);
   const unsubs: Unsubscribe[] = [];
 
   // 1. Expenses subscription
-  const expensesPath = `users/${userId}/expenses`;
+  const expensesPath = `users/${safeUid}/expenses`;
   const unsubExpenses = onSnapshot(
-    collection(db, 'users', userId, 'expenses'),
+    collection(db, 'users', safeUid, 'expenses'),
     (snapshot) => {
       const list: Expense[] = [];
       snapshot.forEach((d) => {
@@ -76,9 +82,9 @@ export function subscribeToUserData(
   unsubs.push(unsubExpenses);
 
   // 2. Installments subscription
-  const instPath = `users/${userId}/installmentGroups`;
+  const instPath = `users/${safeUid}/installmentGroups`;
   const unsubInst = onSnapshot(
-    collection(db, 'users', userId, 'installmentGroups'),
+    collection(db, 'users', safeUid, 'installmentGroups'),
     (snapshot) => {
       const list: InstallmentGroup[] = [];
       snapshot.forEach((d) => {
@@ -93,9 +99,9 @@ export function subscribeToUserData(
   unsubs.push(unsubInst);
 
   // 3. Recurring Templates subscription
-  const recPath = `users/${userId}/recurringTemplates`;
+  const recPath = `users/${safeUid}/recurringTemplates`;
   const unsubRec = onSnapshot(
-    collection(db, 'users', userId, 'recurringTemplates'),
+    collection(db, 'users', safeUid, 'recurringTemplates'),
     (snapshot) => {
       const list: RecurringTemplate[] = [];
       snapshot.forEach((d) => {
@@ -110,9 +116,9 @@ export function subscribeToUserData(
   unsubs.push(unsubRec);
 
   // 4. Financial Settings subscription
-  const settingsPath = `users/${userId}/settings/financial`;
+  const settingsPath = `users/${safeUid}/settings/financial`;
   const unsubSettings = onSnapshot(
-    doc(db, 'users', userId, 'settings', 'financial'),
+    doc(db, 'users', safeUid, 'settings', 'financial'),
     (snapshot) => {
       if (snapshot.exists()) {
         const data = snapshot.data();
@@ -136,11 +142,12 @@ export function subscribeToUserData(
 }
 
 export async function saveExpenseToFirestore(userId: string, expense: Expense): Promise<void> {
-  const path = `users/${userId}/expenses/${expense.id}`;
+  const safeUid = getSafeUid(userId);
+  const path = `users/${safeUid}/expenses/${expense.id}`;
   try {
-    await setDoc(doc(db, 'users', userId, 'expenses', expense.id), cleanObject({
+    await setDoc(doc(db, 'users', safeUid, 'expenses', expense.id), cleanObject({
       ...expense,
-      userId,
+      userId: safeUid,
     }));
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
@@ -148,9 +155,10 @@ export async function saveExpenseToFirestore(userId: string, expense: Expense): 
 }
 
 export async function deleteExpenseFromFirestore(userId: string, expenseId: string): Promise<void> {
-  const path = `users/${userId}/expenses/${expenseId}`;
+  const safeUid = getSafeUid(userId);
+  const path = `users/${safeUid}/expenses/${expenseId}`;
   try {
-    await deleteDoc(doc(db, 'users', userId, 'expenses', expenseId));
+    await deleteDoc(doc(db, 'users', safeUid, 'expenses', expenseId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -161,17 +169,18 @@ export async function saveInstallmentGroupToFirestore(
   group: InstallmentGroup,
   expenses: Expense[]
 ): Promise<void> {
-  const basePath = `users/${userId}`;
+  const safeUid = getSafeUid(userId);
+  const basePath = `users/${safeUid}`;
   try {
     const batch = writeBatch(db);
     // Add group doc
-    const groupRef = doc(db, 'users', userId, 'installmentGroups', group.id);
-    batch.set(groupRef, cleanObject({ ...group, userId }));
+    const groupRef = doc(db, 'users', safeUid, 'installmentGroups', group.id);
+    batch.set(groupRef, cleanObject({ ...group, userId: safeUid }));
 
     // Add installment expenses
     for (const exp of expenses) {
-      const expRef = doc(db, 'users', userId, 'expenses', exp.id);
-      batch.set(expRef, cleanObject({ ...exp, userId }));
+      const expRef = doc(db, 'users', safeUid, 'expenses', exp.id);
+      batch.set(expRef, cleanObject({ ...exp, userId: safeUid }));
     }
 
     await batch.commit();
@@ -185,13 +194,14 @@ export async function deleteInstallmentGroupFromFirestore(
   groupId: string,
   associatedExpenseIds: string[]
 ): Promise<void> {
-  const basePath = `users/${userId}`;
+  const safeUid = getSafeUid(userId);
+  const basePath = `users/${safeUid}`;
   try {
     const batch = writeBatch(db);
-    batch.delete(doc(db, 'users', userId, 'installmentGroups', groupId));
+    batch.delete(doc(db, 'users', safeUid, 'installmentGroups', groupId));
 
     for (const expId of associatedExpenseIds) {
-      batch.delete(doc(db, 'users', userId, 'expenses', expId));
+      batch.delete(doc(db, 'users', safeUid, 'expenses', expId));
     }
 
     await batch.commit();
@@ -204,11 +214,12 @@ export async function saveRecurringTemplateToFirestore(
   userId: string,
   template: RecurringTemplate
 ): Promise<void> {
-  const path = `users/${userId}/recurringTemplates/${template.id}`;
+  const safeUid = getSafeUid(userId);
+  const path = `users/${safeUid}/recurringTemplates/${template.id}`;
   try {
-    await setDoc(doc(db, 'users', userId, 'recurringTemplates', template.id), cleanObject({
+    await setDoc(doc(db, 'users', safeUid, 'recurringTemplates', template.id), cleanObject({
       ...template,
-      userId,
+      userId: safeUid,
     }));
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
@@ -219,9 +230,10 @@ export async function deleteRecurringTemplateFromFirestore(
   userId: string,
   templateId: string
 ): Promise<void> {
-  const path = `users/${userId}/recurringTemplates/${templateId}`;
+  const safeUid = getSafeUid(userId);
+  const path = `users/${safeUid}/recurringTemplates/${templateId}`;
   try {
-    await deleteDoc(doc(db, 'users', userId, 'recurringTemplates', templateId));
+    await deleteDoc(doc(db, 'users', safeUid, 'recurringTemplates', templateId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -231,11 +243,12 @@ export async function saveSettingsToFirestore(
   userId: string,
   settings: UserFinancialSettings
 ): Promise<void> {
-  const path = `users/${userId}/settings/financial`;
+  const safeUid = getSafeUid(userId);
+  const path = `users/${safeUid}/settings/financial`;
   try {
-    await setDoc(doc(db, 'users', userId, 'settings', 'financial'), cleanObject({
+    await setDoc(doc(db, 'users', safeUid, 'settings', 'financial'), cleanObject({
       ...settings,
-      userId,
+      userId: safeUid,
       updatedAt: new Date().toISOString(),
     }));
   } catch (error) {
@@ -243,117 +256,139 @@ export async function saveSettingsToFirestore(
   }
 }
 
-// Bulk update multiple expenses (e.g. Pay All visible, update group status, etc.)
+// Bulk update multiple expenses
 export async function batchUpdateExpensesInFirestore(
   userId: string,
   updatedExpenses: Expense[],
   updatedGroups?: InstallmentGroup[]
 ): Promise<void> {
-  const path = `users/${userId}/expenses`;
+  const safeUid = getSafeUid(userId);
+  const basePath = `users/${safeUid}`;
   try {
     const batch = writeBatch(db);
+
     for (const exp of updatedExpenses) {
-      batch.set(doc(db, 'users', userId, 'expenses', exp.id), cleanObject({ ...exp, userId }));
+      const expRef = doc(db, 'users', safeUid, 'expenses', exp.id);
+      batch.set(expRef, cleanObject({ ...exp, userId: safeUid }));
     }
-    if (updatedGroups) {
+
+    if (updatedGroups && updatedGroups.length > 0) {
       for (const grp of updatedGroups) {
-        batch.set(doc(db, 'users', userId, 'installmentGroups', grp.id), cleanObject({ ...grp, userId }));
+        const grpRef = doc(db, 'users', safeUid, 'installmentGroups', grp.id);
+        batch.set(grpRef, cleanObject({ ...grp, userId: safeUid }));
       }
     }
+
     await batch.commit();
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    handleFirestoreError(error, OperationType.WRITE, `${basePath}/expenses_batch`);
   }
 }
 
-// Fetch all documents from Firestore
+// Initial full sync / fetch of all data for a specific user
 export async function fetchAllFirestoreData(userId: string): Promise<{
   expenses: Expense[];
   installmentGroups: InstallmentGroup[];
   recurringTemplates: RecurringTemplate[];
   settings: UserFinancialSettings | null;
 }> {
-  const expensesSnap = await getDocs(collection(db, 'users', userId, 'expenses'));
-  const instSnap = await getDocs(collection(db, 'users', userId, 'installmentGroups'));
-  const recSnap = await getDocs(collection(db, 'users', userId, 'recurringTemplates'));
-  const settingsSnap = await getDoc(doc(db, 'users', userId, 'settings', 'financial'));
+  const safeUid = getSafeUid(userId);
+  try {
+    await ensureAppAuthenticated();
 
-  const expenses: Expense[] = [];
-  expensesSnap.forEach((d) => expenses.push(d.data() as Expense));
+    // 1. Fetch Expenses
+    const expSnap = await getDocs(collection(db, 'users', safeUid, 'expenses'));
+    const expenses: Expense[] = [];
+    expSnap.forEach((d) => expenses.push(d.data() as Expense));
 
-  const installmentGroups: InstallmentGroup[] = [];
-  instSnap.forEach((d) => installmentGroups.push(d.data() as InstallmentGroup));
+    // 2. Fetch Installment Groups
+    const instSnap = await getDocs(collection(db, 'users', safeUid, 'installmentGroups'));
+    const installmentGroups: InstallmentGroup[] = [];
+    instSnap.forEach((d) => installmentGroups.push(d.data() as InstallmentGroup));
 
-  const recurringTemplates: RecurringTemplate[] = [];
-  recSnap.forEach((d) => recurringTemplates.push(d.data() as RecurringTemplate));
+    // 3. Fetch Recurring Templates
+    const recSnap = await getDocs(collection(db, 'users', safeUid, 'recurringTemplates'));
+    const recurringTemplates: RecurringTemplate[] = [];
+    recSnap.forEach((d) => recurringTemplates.push(d.data() as RecurringTemplate));
 
-  let settings: UserFinancialSettings | null = null;
-  if (settingsSnap.exists()) {
-    const data = settingsSnap.data();
-    settings = {
-      monthlyIncome: data.monthlyIncome ?? 0,
-      currency: data.currency ?? 'BRL',
-      phraseIntervalSeconds: data.phraseIntervalSeconds ?? 60,
-      showMotivationalBanner: data.showMotivationalBanner ?? true,
+    // 4. Fetch Settings
+    const setSnap = await getDoc(doc(db, 'users', safeUid, 'settings', 'financial'));
+    let settings: UserFinancialSettings | null = null;
+    if (setSnap.exists()) {
+      const data = setSnap.data();
+      settings = {
+        monthlyIncome: data.monthlyIncome ?? 0,
+        currency: data.currency ?? 'BRL',
+        phraseIntervalSeconds: data.phraseIntervalSeconds ?? 60,
+        showMotivationalBanner: data.showMotivationalBanner ?? true,
+      };
+    }
+
+    return { expenses, installmentGroups, recurringTemplates, settings };
+  } catch (error) {
+    console.warn('Could not fetch cloud data, falling back to local storage:', error);
+    return {
+      expenses: [],
+      installmentGroups: [],
+      recurringTemplates: [],
+      settings: null,
     };
   }
-
-  return { expenses, installmentGroups, recurringTemplates, settings };
 }
 
-// Sync all local data to Firestore ensuring 100% persistence
 export async function syncAllDataToFirestore(
   userId: string,
   data: {
     expenses: Expense[];
     installmentGroups: InstallmentGroup[];
     recurringTemplates: RecurringTemplate[];
-    settings: UserFinancialSettings;
+    settings?: UserFinancialSettings;
   }
-): Promise<{ count: number }> {
-  let count = 0;
-  // 1. Settings
-  await saveSettingsToFirestore(userId, data.settings);
-  count++;
+): Promise<void> {
+  const safeUid = getSafeUid(userId);
+  const basePath = `users/${safeUid}`;
+  try {
+    const batch = writeBatch(db);
 
-  // 2. Installment groups & expenses in batches of up to 400
-  const allExpenses = data.expenses;
-  const allGroups = data.installmentGroups;
-  const allTemplates = data.recurringTemplates;
+    for (const exp of data.expenses) {
+      const expRef = doc(db, 'users', safeUid, 'expenses', exp.id);
+      batch.set(expRef, cleanObject({ ...exp, userId: safeUid }));
+    }
 
-  // Save templates
-  for (const t of allTemplates) {
-    await saveRecurringTemplateToFirestore(userId, t);
-    count++;
+    for (const grp of data.installmentGroups) {
+      const grpRef = doc(db, 'users', safeUid, 'installmentGroups', grp.id);
+      batch.set(grpRef, cleanObject({ ...grp, userId: safeUid }));
+    }
+
+    for (const rec of data.recurringTemplates) {
+      const recRef = doc(db, 'users', safeUid, 'recurringTemplates', rec.id);
+      batch.set(recRef, cleanObject({ ...rec, userId: safeUid }));
+    }
+
+    if (data.settings) {
+      const setRef = doc(db, 'users', safeUid, 'settings', 'financial');
+      batch.set(setRef, cleanObject({ ...data.settings, userId: safeUid }));
+    }
+
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `${basePath}/sync_all`);
   }
-
-  // Save groups and expenses in batches
-  const batch = writeBatch(db);
-  for (const g of allGroups) {
-    batch.set(doc(db, 'users', userId, 'installmentGroups', g.id), cleanObject({ ...g, userId }));
-    count++;
-  }
-  for (const e of allExpenses) {
-    batch.set(doc(db, 'users', userId, 'expenses', e.id), cleanObject({ ...e, userId }));
-    count++;
-  }
-  await batch.commit();
-
-  return { count };
 }
 
-// Clear all user data from Firestore
 export async function clearAllUserDataFromFirestore(userId: string): Promise<void> {
-  const basePath = `users/${userId}`;
+  const safeUid = getSafeUid(userId);
+  const basePath = `users/${safeUid}`;
   try {
-    const expensesSnap = await getDocs(collection(db, 'users', userId, 'expenses'));
-    const instSnap = await getDocs(collection(db, 'users', userId, 'installmentGroups'));
-    const recSnap = await getDocs(collection(db, 'users', userId, 'recurringTemplates'));
+    const expSnap = await getDocs(collection(db, 'users', safeUid, 'expenses'));
+    const instSnap = await getDocs(collection(db, 'users', safeUid, 'installmentGroups'));
+    const recSnap = await getDocs(collection(db, 'users', safeUid, 'recurringTemplates'));
 
     const batch = writeBatch(db);
-    expensesSnap.forEach((d) => batch.delete(d.ref));
+    expSnap.forEach((d) => batch.delete(d.ref));
     instSnap.forEach((d) => batch.delete(d.ref));
     recSnap.forEach((d) => batch.delete(d.ref));
+    batch.delete(doc(db, 'users', safeUid, 'settings', 'financial'));
 
     await batch.commit();
   } catch (error) {

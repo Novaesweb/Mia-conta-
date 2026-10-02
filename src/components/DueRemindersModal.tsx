@@ -131,13 +131,9 @@ export const DueRemindersModal: React.FC<DueRemindersModalProps> = ({
                             <span className="inline-flex items-center px-1.5 py-0.2 rounded-md bg-purple-950 text-purple-300 border border-purple-800 text-[10px] font-black font-mono">
                               {progress.progressText}
                             </span>
-                            {progress.isFullyPaid ? (
+                            {progress.isFullyPaid && (
                               <span className="text-[9px] font-bold text-emerald-400 bg-emerald-950/60 px-1 py-0.2 rounded border border-emerald-800">
                                 ✓ Totalmente Paga
-                              </span>
-                            ) : (
-                              <span className="text-[10px] text-slate-400 font-medium">
-                                ({progress.paidCount}p / {progress.remainingCount}r)
                               </span>
                             )}
                           </div>
@@ -210,13 +206,9 @@ export const DueRemindersModal: React.FC<DueRemindersModalProps> = ({
                             <span className="inline-flex items-center px-1.5 py-0.2 rounded-md bg-purple-950 text-purple-300 border border-purple-800 text-[10px] font-black font-mono">
                               {progress.progressText}
                             </span>
-                            {progress.isFullyPaid ? (
+                            {progress.isFullyPaid && (
                               <span className="text-[9px] font-bold text-emerald-400 bg-emerald-950/60 px-1 py-0.2 rounded border border-emerald-800">
                                 ✓ Totalmente Paga
-                              </span>
-                            ) : (
-                              <span className="text-[10px] text-slate-400 font-medium">
-                                ({progress.paidCount}p / {progress.remainingCount}r)
                               </span>
                             )}
                           </div>
@@ -275,13 +267,9 @@ export const DueRemindersModal: React.FC<DueRemindersModalProps> = ({
                             <span className="inline-flex items-center px-1.5 py-0.2 rounded-md bg-purple-950 text-purple-300 border border-purple-800 text-[10px] font-black font-mono">
                               {progress.progressText}
                             </span>
-                            {progress.isFullyPaid ? (
+                            {progress.isFullyPaid && (
                               <span className="text-[9px] font-bold text-emerald-400 bg-emerald-950/60 px-1 py-0.2 rounded border border-emerald-800">
                                 ✓ Totalmente Paga
-                              </span>
-                            ) : (
-                              <span className="text-[10px] text-slate-400 font-medium">
-                                ({progress.paidCount}p / {progress.remainingCount}r)
                               </span>
                             )}
                           </div>
