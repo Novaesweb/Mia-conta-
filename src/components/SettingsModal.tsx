@@ -17,11 +17,17 @@ import {
   Bell,
   Clock,
   Smile,
+  Fingerprint,
 } from 'lucide-react';
 import { UserFinancialSettings } from '../types';
 import { ChangePinModal } from './ChangePinModal';
 import { PWAInstallModal } from './PWAInstallModal';
 import { usePWAInstall } from '../lib/usePWAInstall';
+import {
+  isBiometricsSupported,
+  isBiometricsEnabled,
+  disableBiometrics,
+} from '../lib/biometrics';
 import {
   requestBrowserNotificationPermission,
   getNotificationPermissionStatus,
@@ -67,11 +73,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [isSyncing, setIsSyncing] = useState(false);
   const [notifStatus, setNotifStatus] = useState<string>(() => getNotificationPermissionStatus());
 
+  const [isBioSupported, setIsBioSupported] = useState(false);
+  const [isBioEnabled, setIsBioEnabled] = useState(false);
+
   useEffect(() => {
     if (isOpen) {
       setNotifStatus(getNotificationPermissionStatus());
+      isBiometricsSupported().then((supported) => {
+        setIsBioSupported(supported);
+        setIsBioEnabled(isBiometricsEnabled());
+      });
     }
   }, [isOpen]);
+
+  const handleToggleBiometrics = () => {
+    if (isBioEnabled) {
+      disableBiometrics();
+      setIsBioEnabled(false);
+      toast.success('Desbloqueio por biometria desativado.', { icon: '🔒' });
+    } else {
+      toast('Para ativar a biometria, entre com seu código de 6 dígitos no login.', {
+        icon: '🔐',
+        duration: 4000,
+      });
+    }
+  };
 
   const handleRequestNotif = async () => {
     const res = await requestBrowserNotificationPermission();
@@ -349,6 +375,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
               <span className="text-[11px] text-indigo-400 font-semibold">Modificar</span>
             </button>
+
+            {isBioSupported && (
+              <button
+                type="button"
+                onClick={handleToggleBiometrics}
+                className="w-full p-2.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/80 text-xs font-medium flex items-center justify-between transition-colors"
+              >
+                <div className="flex items-center gap-2">
+                  <Fingerprint className="w-3.5 h-3.5 text-purple-400" />
+                  <span>Desbloqueio por Biometria (Digital / Face ID)</span>
+                </div>
+                <span
+                  className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
+                    isBioEnabled
+                      ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                      : 'bg-slate-700 text-slate-400 border-slate-600'
+                  }`}
+                >
+                  {isBioEnabled ? 'Ativada' : 'Desativada'}
+                </span>
+              </button>
+            )}
           </div>
 
           {/* Firebase Cloud Sync Section */}

@@ -13,6 +13,7 @@ import {
   Sparkles,
   ArrowLeft,
   Smartphone,
+  Fingerprint,
 } from 'lucide-react';
 import { setSessionUnlocked } from '../lib/pinAuth';
 import {
@@ -25,6 +26,13 @@ import {
   getWhatsAppDirectLink,
   saveSession,
 } from '../lib/accountRequests';
+import {
+  isBiometricsSupported,
+  isBiometricsEnabled,
+  authenticateWithBiometrics,
+  isBiometricsPromptDismissed,
+} from '../lib/biometrics';
+import { BiometricsActivationModal } from './BiometricsActivationModal';
 import { usePWAInstall } from '../lib/usePWAInstall';
 import { PWAInstallModal } from './PWAInstallModal';
 import appLogoImg from '../assets/app-logo.png';
@@ -38,6 +46,23 @@ interface PinLockScreenProps {
 export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
   // Main view modes: 'pin' (6-digit keypad) | 'register' (new user signup form)
   const [viewMode, setViewMode] = useState<'pin' | 'register'>('pin');
+
+  // Biometrics State
+  const [isBioSupported, setIsBioSupported] = useState(false);
+  const [isBioEnabled, setIsBioEnabled] = useState(false);
+  const [biometricsPromptData, setBiometricsPromptData] = useState<{
+    pin: string;
+    user: { id: string; name: string; whatsapp?: string; isAdmin: boolean };
+    pendingUnlock: () => void;
+  } | null>(null);
+
+  // Check device biometrics support on mount
+  useEffect(() => {
+    isBiometricsSupported().then((supported) => {
+      setIsBioSupported(supported);
+      setIsBioEnabled(isBiometricsEnabled());
+    });
+  }, []);
 
   // PWA Install State & Modal
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
@@ -107,7 +132,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
 
   // Verify entered 6-digit PIN
   const handleVerifyEnteredPin = useCallback(
-    async (code: string) => {
+    async (code: string, isFromBiometrics = false) => {
       setIsVerifying(true);
       try {
         const result = await verify6DigitPinAccess(code);
@@ -126,6 +151,27 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
               : `Bem-vindo(a), ${result.user?.name || ''}!`,
             { icon: '🔓', duration: 2000 }
           );
+
+          // Check if we should offer native biometrics activation after successful 6-digit PIN login
+          const shouldOfferBiometrics =
+            !isFromBiometrics &&
+            isBioSupported &&
+            !isBiometricsEnabled() &&
+            !isBiometricsPromptDismissed();
+
+          if (shouldOfferBiometrics) {
+            setBiometricsPromptData({
+              pin: code,
+              user: {
+                id: result.user?.id || 'admin',
+                name: result.user?.name || (result.isAdmin ? 'Lucas Alencar' : 'Usuário'),
+                whatsapp: result.user?.whatsapp,
+                isAdmin: result.isAdmin,
+              },
+              pendingUnlock: () => onUnlocked(result.isAdmin, result.user),
+            });
+            return;
+          }
 
           onUnlocked(result.isAdmin, result.user);
           return;
@@ -163,8 +209,42 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
         setIsVerifying(false);
       }
     },
-    [onUnlocked]
+    [onUnlocked, isBioSupported]
   );
+
+  // Native Biometrics Unlock Trigger (Touch ID / Face ID / Android Biometrics)
+  const handleBiometricLogin = async () => {
+    if (isVerifying) return;
+    setIsVerifying(true);
+    setIsPinError(false);
+    setPinErrorMessage('');
+
+    try {
+      const bioEnabled = isBiometricsEnabled();
+      if (!bioEnabled) {
+        toast('Digite seu código de 6 dígitos uma vez para ativar a biometria nas próximas.', {
+          icon: '👆',
+          duration: 4000,
+        });
+        setIsVerifying(false);
+        return;
+      }
+
+      const res = await authenticateWithBiometrics();
+      if (res.success && res.pin) {
+        await handleVerifyEnteredPin(res.pin, true);
+        return;
+      }
+
+      if (res.error) {
+        toast.error(res.error, { duration: 3500 });
+      }
+    } catch {
+      toast.error('Biometria não disponível no momento. Use seu código de 6 dígitos.');
+    } finally {
+      setIsVerifying(false);
+    }
+  };
 
   // Handle PIN Number Input
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'backspace'];
@@ -363,10 +443,10 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
         {/* VIEW 1: TECLADO DE 6 DÍGITOS CENTRALIZADO E FIXO               */}
         {/* ============================================================== */}
         {viewMode === 'pin' && (
-          <div className="w-full flex flex-col items-center mt-3 animate-in fade-in duration-200">
+          <div className="w-full flex flex-col items-center mt-2.5 animate-in fade-in duration-200">
             {/* 6 Digit Display Slots */}
             <div
-              className={`flex items-center justify-center gap-1.5 sm:gap-2 mb-1.5 transition-transform ${
+              className={`flex items-center justify-center gap-1.5 sm:gap-2 mb-1 transition-transform ${
                 isPinError ? 'animate-shake' : ''
               }`}
             >
@@ -399,7 +479,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
             </div>
 
             {/* Prompt or Error Message */}
-            <div className="h-5 mb-1.5 flex items-center justify-center text-[11px]">
+            <div className="h-5 mb-1 flex items-center justify-center text-[11px]">
               {isVerifying ? (
                 <span className="text-[#6332ec] font-bold flex items-center gap-1 animate-pulse">
                   <KeyRound className="w-3 h-3" />
@@ -417,8 +497,8 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
               )}
             </div>
 
-            {/* Dark Navy-Purple Numeric Keypad - perfectly proportioned */}
-            <div className="w-full grid grid-cols-3 gap-1.5 sm:gap-2 mb-2 sm:mb-2.5">
+            {/* Dark Navy-Purple Numeric Keypad */}
+            <div className="w-full grid grid-cols-3 gap-1.5 sm:gap-2 mb-1.5 sm:mb-2">
               {keys.map((k, i) => {
                 if (k === 'clear') {
                   return (
@@ -427,7 +507,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                       type="button"
                       onClick={handleClear}
                       disabled={pin.length === 0 || isVerifying}
-                      className="h-11 sm:h-12.5 rounded-xl sm:rounded-2xl bg-[#1a133d] hover:bg-[#251b54] active:bg-[#6332ec] text-purple-200 text-[11px] sm:text-xs font-bold flex items-center justify-center border border-purple-900/30 shadow-sm shadow-purple-950/20 transition-all active:scale-95 disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+                      className="h-10.5 sm:h-12 rounded-xl sm:rounded-2xl bg-[#1a133d] hover:bg-[#251b54] active:bg-[#6332ec] text-purple-200 text-[11px] sm:text-xs font-bold flex items-center justify-center border border-purple-900/30 shadow-sm shadow-purple-950/20 transition-all active:scale-95 disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
                     >
                       Limpar
                     </button>
@@ -441,7 +521,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                       type="button"
                       onClick={handleBackspace}
                       disabled={pin.length === 0 || isVerifying}
-                      className="h-11 sm:h-12.5 rounded-xl sm:rounded-2xl bg-[#1a133d] hover:bg-[#251b54] active:bg-[#6332ec] text-purple-300 flex items-center justify-center border border-purple-900/30 shadow-sm shadow-purple-950/20 transition-all active:scale-95 disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+                      className="h-10.5 sm:h-12 rounded-xl sm:rounded-2xl bg-[#1a133d] hover:bg-[#251b54] active:bg-[#6332ec] text-purple-300 flex items-center justify-center border border-purple-900/30 shadow-sm shadow-purple-950/20 transition-all active:scale-95 disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
                       title="Apagar dígito"
                     >
                       <Delete className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -455,7 +535,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                     type="button"
                     onClick={() => handleNumber(k)}
                     disabled={isVerifying}
-                    className="h-11 sm:h-12.5 rounded-xl sm:rounded-2xl bg-[#1a133d] hover:bg-[#251b54] active:bg-[#6332ec] border border-purple-900/30 text-white text-xl sm:text-2xl font-black flex items-center justify-center transition-all active:scale-92 shadow-sm shadow-purple-950/20 cursor-pointer select-none"
+                    className="h-10.5 sm:h-12 rounded-xl sm:rounded-2xl bg-[#1a133d] hover:bg-[#251b54] active:bg-[#6332ec] border border-purple-900/30 text-white text-xl sm:text-2xl font-black flex items-center justify-center transition-all active:scale-92 shadow-sm shadow-purple-950/20 cursor-pointer select-none"
                   >
                     {k}
                   </button>
@@ -463,15 +543,26 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
               })}
             </div>
 
+            {/* 🔐 Biometric Login Button: Entrar com digital / Face ID */}
+            <button
+              type="button"
+              onClick={handleBiometricLogin}
+              disabled={isVerifying}
+              className="w-full max-w-[320px] py-1.5 rounded-xl text-xs font-bold text-[#6332ec] hover:text-[#4d16c9] hover:bg-purple-100/50 active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer mb-1 border border-purple-200/50 bg-purple-50/30 shadow-2xs"
+            >
+              <Fingerprint className="w-4 h-4 text-[#6332ec]" />
+              <span>🔐 Entrar com digital</span>
+            </button>
+
             {/* Divider: "ou" */}
-            <div className="flex items-center gap-2.5 w-full mb-1.5 sm:mb-2">
+            <div className="flex items-center gap-2.5 w-full mb-1.5">
               <div className="h-px bg-purple-200/80 flex-1" />
               <span className="text-[11px] font-bold text-[#6332ec]">ou</span>
               <div className="h-px bg-purple-200/80 flex-1" />
             </div>
 
             {/* Action Buttons - fixed and centered */}
-            <div className="w-full flex flex-col gap-1.5 sm:gap-2">
+            <div className="w-full flex flex-col gap-1.5">
               {/* Button 1: Solid Vibrant Purple */}
               <button
                 type="button"
@@ -479,7 +570,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                   setViewMode('register');
                   setRegSuccessData(null);
                 }}
-                className="w-full py-2.5 sm:py-3 rounded-xl sm:rounded-2xl bg-gradient-to-r from-[#581edb] to-[#6c28f0] hover:from-[#4d16c9] hover:to-[#5e1fe4] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-md shadow-purple-600/25 active:scale-95 transition-all cursor-pointer"
+                className="w-full py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-[#581edb] to-[#6c28f0] hover:from-[#4d16c9] hover:to-[#5e1fe4] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-md shadow-purple-600/25 active:scale-95 transition-all cursor-pointer"
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 <span>Não tem acesso? Solicitar Cadastro</span>
@@ -489,7 +580,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
               <button
                 type="button"
                 onClick={handleInstallClick}
-                className="w-full py-2 sm:py-2.5 rounded-xl sm:rounded-2xl border border-purple-300/80 bg-purple-50/50 hover:bg-purple-100/60 text-[#6332ec] text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                className="w-full py-2 rounded-xl sm:rounded-2xl border border-purple-300/80 bg-purple-50/50 hover:bg-purple-100/60 text-[#6332ec] text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
               >
                 <Smartphone className="w-3.5 h-3.5 text-[#6332ec]" />
                 <span>Baixar / Instalar Aplicativo no Celular</span>
@@ -517,7 +608,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                     acesso foi enviado para o administrador.
                   </p>
                   <p className="text-[11px] text-purple-700 mt-1 font-semibold">
-                    Assim que for aprovado, você entrará digitando diretamente o seu código de 6 dígitos!
+                    Assim que for aprovado, você entrará digitando diretamente o seu código de 6 dígitos ou biometria!
                   </p>
                 </div>
 
@@ -576,7 +667,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                   <Sparkles className="w-3.5 h-3.5 text-[#6332ec] shrink-0 mt-0.5" />
                   <span>
                     Cadastre seu nome, WhatsApp e código de 6 dígitos. Após a aprovação do
-                    administrador, você entrará digitando esses 6 números.
+                    administrador, você entrará digitando esses 6 números ou com a biometria.
                   </span>
                 </div>
 
@@ -686,6 +777,23 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
 
       {/* Bottom Spacer to balance perfectly inside 100dvh */}
       <div className="w-full shrink-0 h-1 sm:h-2" />
+
+      {/* Modal: Biometrics Activation Prompt after first successful 6-digit login */}
+      {biometricsPromptData && (
+        <BiometricsActivationModal
+          isOpen={true}
+          onClose={() => {
+            const unlock = biometricsPromptData.pendingUnlock;
+            setBiometricsPromptData(null);
+            unlock();
+          }}
+          pin={biometricsPromptData.pin}
+          user={biometricsPromptData.user}
+          onSuccess={() => {
+            setIsBioEnabled(true);
+          }}
+        />
+      )}
 
       {/* Modal: Status Pending for Unapproved User */}
       {pendingAccountInfo && (
