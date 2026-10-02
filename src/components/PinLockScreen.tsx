@@ -27,6 +27,7 @@ import {
 } from '../lib/accountRequests';
 import { usePWAInstall } from '../lib/usePWAInstall';
 import { PWAInstallModal } from './PWAInstallModal';
+import appLogoImg from '../assets/app-logo.png';
 import toast from 'react-hot-toast';
 
 interface PinLockScreenProps {
@@ -329,17 +330,20 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
         <div className="relative mb-2 flex justify-center shrink-0">
           <div className="relative animate-in zoom-in-90 duration-300">
             {/* Outer dark glossy squircle border */}
-            <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-[20px] sm:rounded-[22px] p-0.5 bg-gradient-to-b from-[#25154a] to-[#120a2e] shadow-lg shadow-purple-950/25 flex items-center justify-center border border-purple-500/40">
+            <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-[20px] sm:rounded-[22px] overflow-hidden shadow-xl shadow-purple-950/30 border-2 border-purple-400/40 bg-[#1d0356] flex items-center justify-center">
               <img
-                src="/pwa-512x512.png"
+                src={appLogoImg}
                 alt="Contas em Dia"
                 referrerPolicy="no-referrer"
-                className="w-full h-full object-cover rounded-[18px] sm:rounded-[20px]"
+                className="w-full h-full object-cover"
+                onError={(e) => {
+                  e.currentTarget.src = '/pwa-512x512.png';
+                }}
               />
             </div>
 
             {/* Padlock circular badge */}
-            <div className="absolute -bottom-1 -right-1 w-6 h-6 sm:w-6.5 sm:h-6.5 rounded-full bg-white shadow-md shadow-purple-900/25 border-2 border-purple-100 flex items-center justify-center text-[#6332ec]">
+            <div className="absolute -bottom-1 -right-1 w-6 h-6 sm:w-6.5 sm:h-6.5 rounded-full bg-white shadow-md shadow-purple-900/30 border-2 border-purple-100 flex items-center justify-center text-[#6332ec]">
               <Lock className="w-3 h-3 stroke-[2.5]" />
             </div>
           </div>

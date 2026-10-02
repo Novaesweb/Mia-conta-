@@ -9,6 +9,7 @@ import {
   CloudCheck,
 } from 'lucide-react';
 import { AuthSession } from '../types';
+import appLogoImg from '../assets/app-logo.png';
 
 interface FintechHeaderProps {
   currentAuthUser?: AuthSession['user'] | null;
@@ -65,12 +66,15 @@ export const FintechHeader: React.FC<FintechHeaderProps> = ({
         {/* Left: Brand Icon & Greeting (Matching Screenshot) */}
         <div className="flex items-center gap-3">
           {/* Official 3D App Icon Squircle */}
-          <div className="w-11 h-11 rounded-2xl overflow-hidden shadow-md shadow-purple-600/25 shrink-0 border border-purple-200/60 bg-white">
+          <div className="w-11 h-11 rounded-2xl overflow-hidden shadow-md shadow-purple-600/25 shrink-0 border border-purple-200/60 bg-[#1d0356]">
             <img
-              src="/pwa-192x192.png"
+              src={appLogoImg}
               alt="Contas em Dia Logo"
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover"
+              onError={(e) => {
+                e.currentTarget.src = '/pwa-192x192.png';
+              }}
             />
           </div>
 
