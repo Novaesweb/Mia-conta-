@@ -80,6 +80,7 @@ import {
   notifyBillAdded,
   notifyBillPaid,
   checkAndNotify3DaysDue,
+  checkAndNotifyMorningGreeting,
   syncUpcomingBillsToServiceWorker,
   getUpcomingDueBills,
   formatDisplayDate,
@@ -221,6 +222,22 @@ export default function App() {
             ),
             { duration: 9000 }
           );
+        }
+
+        // Morning bills reminder & greeting check (fires between 5h and 12h)
+        const morningGreeting = checkAndNotifyMorningGreeting(expenses);
+        if (morningGreeting) {
+          toast(morningGreeting, {
+            icon: '☀️',
+            style: {
+              background: '#ffffff',
+              color: '#78350f',
+              fontWeight: 'bold',
+              fontSize: '13px',
+              border: '1px solid #fef3c7',
+            },
+            duration: 8000,
+          });
         }
       }
     }
@@ -583,6 +600,8 @@ export default function App() {
     firstDueDate: string;
     firstPaid: boolean;
     notes?: string;
+    icon?: string;
+    iconBg?: string;
   }) => {
     const { group, expenses: newInstallmentExpenses } = createInstallmentPurchase(params);
 
@@ -623,6 +642,8 @@ export default function App() {
     category: ExpenseCategory;
     paymentMethod: PaymentMethod;
     notes?: string;
+    icon?: string;
+    iconBg?: string;
   }) => {
     const newTemplate: RecurringTemplate = {
       id: `rec-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
@@ -633,6 +654,8 @@ export default function App() {
       paymentMethod: params.paymentMethod,
       active: true,
       notes: params.notes,
+      icon: params.icon,
+      iconBg: params.iconBg,
       createdAt: new Date().toISOString(),
     };
 
@@ -1154,6 +1177,12 @@ export default function App() {
             currentMonthKey={currentMonthKey}
             expenses={expenses}
             onToggleStatus={handleToggleStatus}
+            onMonthChange={handleMonthChange}
+            onEdit={(exp) => {
+              setEditingExpense(exp);
+              setIsExpenseModalOpen(true);
+            }}
+            onDelete={handleDeleteExpense}
           />
         )}
       </div>
@@ -1185,6 +1214,7 @@ export default function App() {
         onSaveRecurring={handleSaveRecurring}
         editingExpense={editingExpense}
         onUpdateExpense={handleUpdateExpense}
+        onDeleteExpense={handleDeleteExpense}
       />
 
       <SettingsModal

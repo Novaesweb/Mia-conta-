@@ -257,28 +257,35 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
             const overdue = isOverdue(exp.dueDate, exp.status);
             const dueToday = isDueToday(exp.dueDate);
             const catInfo = CATEGORY_EMOJIS[exp.category] || CATEGORY_EMOJIS['Outros'];
+            const itemIcon = exp.icon || catInfo.icon;
+            const itemIconBg = exp.iconBg || catInfo.bg;
 
             return (
               <div
                 key={exp.id}
                 className="py-3.5 first:pt-1 last:pb-1 flex items-center justify-between gap-3 group transition-colors"
               >
-                {/* Left: Category Icon & Details (Matching Screenshot) */}
-                <div className="flex items-center gap-3 min-w-0">
+                {/* Left: Category/Custom Icon & Details (Clickable to Edit) */}
+                <div
+                  onClick={() => onEdit(exp)}
+                  className="flex items-center gap-3 min-w-0 cursor-pointer flex-1 group/item"
+                  title="Toque para editar o valor, nome ou data desta conta"
+                >
                   {/* Category Squircle Icon */}
                   <div
-                    className={`w-11 h-11 rounded-2xl ${catInfo.bg} flex items-center justify-center text-xl shrink-0 shadow-sm`}
+                    className={`w-11 h-11 rounded-2xl ${itemIconBg} flex items-center justify-center text-xl shrink-0 shadow-sm group-hover/item:scale-105 transition-transform`}
                   >
-                    {catInfo.icon}
+                    {itemIcon}
                   </div>
 
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <h4
-                      className={`text-sm sm:text-base font-bold truncate leading-tight ${
-                        isPaid ? 'text-slate-400 line-through' : 'text-slate-900'
-                      }`}
+                      className={`text-sm sm:text-base font-bold truncate leading-tight flex items-center gap-1.5 ${
+                        isPaid ? 'text-slate-400 line-through' : 'text-slate-900 group-hover/item:text-[#6332ec]'
+                      } transition-colors`}
                     >
-                      {exp.description}
+                      <span className="truncate">{exp.description}</span>
+                      <Edit2 className="w-3 h-3 opacity-0 group-hover/item:opacity-70 text-[#6332ec] shrink-0 transition-opacity" />
                     </h4>
                     <p className="text-xs text-slate-400 mt-0.5 truncate">
                       {exp.category} • {exp.paymentMethod}
@@ -298,9 +305,9 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
                   </div>
                 </div>
 
-                {/* Right: Value, Status Toggle & Quick Actions */}
-                <div className="flex items-center gap-3 shrink-0">
-                  <div className="text-right">
+                {/* Right: Value, Status Toggle & Quick Actions (Always Visible on Mobile & Desktop) */}
+                <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                  <div className="text-right cursor-pointer" onClick={() => onEdit(exp)} title="Toque para editar">
                     <span
                       className={`text-sm sm:text-base font-black tracking-tight block ${
                         isPaid ? 'text-slate-400 line-through' : 'text-slate-900'
@@ -317,7 +324,7 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
                   <button
                     type="button"
                     onClick={() => onToggleStatus(exp.id)}
-                    className={`w-8 h-8 rounded-full flex items-center justify-center transition-all active:scale-90 ${
+                    className={`w-8 h-8 rounded-full flex items-center justify-center transition-all active:scale-90 cursor-pointer ${
                       isPaid
                         ? 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/30'
                         : 'border-2 border-slate-300 hover:border-[#6332ec] text-transparent hover:text-purple-300'
@@ -327,23 +334,27 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
                     <Check className="w-4 h-4 stroke-[3]" />
                   </button>
 
-                  {/* Edit / Delete quick buttons */}
-                  <div className="hidden sm:flex items-center gap-1">
+                  {/* Edit / Delete quick buttons - Always visible for quick access on mobile & desktop */}
+                  <div className="flex items-center gap-0.5 sm:gap-1">
                     <button
                       type="button"
                       onClick={() => onEdit(exp)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-                      title="Editar"
+                      className="p-1.5 rounded-xl text-slate-500 hover:text-[#6332ec] hover:bg-purple-50 active:scale-90 transition-all cursor-pointer"
+                      title="Editar nome, valor, data ou categoria"
                     >
-                      <Edit2 className="w-3.5 h-3.5" />
+                      <Edit2 className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
-                      onClick={() => onDelete(exp.id)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                      title="Excluir"
+                      onClick={() => {
+                        if (window.confirm(`Deseja realmente excluir a conta "${exp.description}" de ${formatBRL(exp.amount)}?`)) {
+                          onDelete(exp.id);
+                        }
+                      }}
+                      className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 active:scale-90 transition-all cursor-pointer"
+                      title="Excluir esta dívida"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 </div>

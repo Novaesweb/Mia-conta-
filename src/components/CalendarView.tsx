@@ -1,24 +1,81 @@
 import React, { useState } from 'react';
-import { Calendar as CalendarIcon, CheckCircle2, Clock, AlertTriangle, X } from 'lucide-react';
+import {
+  Calendar as CalendarIcon,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  RotateCcw,
+  Edit2,
+  Trash2,
+} from 'lucide-react';
 import { Expense } from '../types';
-import { formatBRL, formatISODateToBR, isOverdue, isDueToday, CATEGORY_COLORS } from '../lib/constants';
+import {
+  formatBRL,
+  formatISODateToBR,
+  isOverdue,
+  isDueToday,
+  MONTH_NAMES_PT,
+} from '../lib/constants';
 
 interface CalendarViewProps {
   currentMonthKey: string; // YYYY-MM
   expenses: Expense[];
   onToggleStatus: (id: string) => void;
+  onMonthChange?: (newMonthKey: string) => void;
+  onEdit?: (expense: Expense) => void;
+  onDelete?: (id: string) => void;
 }
 
 export const CalendarView: React.FC<CalendarViewProps> = ({
   currentMonthKey,
   expenses,
   onToggleStatus,
+  onMonthChange,
+  onEdit,
+  onDelete,
 }) => {
   const [selectedDayDate, setSelectedDayDate] = useState<string | null>(null);
 
   const [yearStr, monthStr] = currentMonthKey.split('-');
   const year = parseInt(yearStr, 10);
   const month = parseInt(monthStr, 10); // 1-12
+
+  const today = new Date();
+  const todayMonthKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+  const isCurrentMonth = currentMonthKey === todayMonthKey;
+
+  // Month navigation handlers
+  const handlePrevMonth = () => {
+    let newM = month - 1;
+    let newY = year;
+    if (newM < 1) {
+      newM = 12;
+      newY -= 1;
+    }
+    const key = `${newY}-${String(newM).padStart(2, '0')}`;
+    onMonthChange?.(key);
+    setSelectedDayDate(null);
+  };
+
+  const handleNextMonth = () => {
+    let newM = month + 1;
+    let newY = year;
+    if (newM > 12) {
+      newM = 1;
+      newY += 1;
+    }
+    const key = `${newY}-${String(newM).padStart(2, '0')}`;
+    onMonthChange?.(key);
+    setSelectedDayDate(null);
+  };
+
+  const handleGoToCurrentMonth = () => {
+    onMonthChange?.(todayMonthKey);
+    setSelectedDayDate(null);
+  };
 
   // Days in month
   const firstDayOfWeek = new Date(year, month - 1, 1).getDay(); // 0 (Sun) - 6 (Sat)
@@ -27,7 +84,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // Group month expenses by day
   const expensesByDate: Record<string, Expense[]> = {};
   for (const exp of expenses) {
-    if (exp.monthKey === currentMonthKey) {
+    const isThisMonth = exp.monthKey === currentMonthKey || exp.dueDate?.startsWith(currentMonthKey);
+    if (isThisMonth && exp.dueDate) {
       if (!expensesByDate[exp.dueDate]) {
         expensesByDate[exp.dueDate] = [];
       }
@@ -42,16 +100,59 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     <div className="space-y-4">
       {/* Calendar Grid Container */}
       <div className="bg-white rounded-[28px] p-5 sm:p-6 shadow-sm border border-slate-100/90">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-purple-100 text-[#6332ec] flex items-center justify-center font-bold">
+        {/* Calendar Header with prominent Month Navigation */}
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-2xl bg-purple-100 text-[#6332ec] flex items-center justify-center font-bold shadow-xs">
               <CalendarIcon className="w-4 h-4 text-[#6332ec]" />
             </div>
-            <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
-              Calendário de Vencimentos
-            </h3>
+            <div>
+              <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight leading-tight">
+                Calendário de Vencimentos
+              </h3>
+              <span className="text-[11px] font-semibold text-slate-400">
+                Toque no dia para ver e quitar contas
+              </span>
+            </div>
           </div>
-          <span className="text-xs font-semibold text-slate-400">Toque no dia para ver contas</span>
+
+          {/* Month Navigator Controls */}
+          {onMonthChange && (
+            <div className="flex items-center gap-1 bg-slate-50 border border-slate-200/90 p-1 rounded-2xl shadow-xs">
+              <button
+                type="button"
+                onClick={handlePrevMonth}
+                className="p-1.5 rounded-xl hover:bg-white hover:shadow-xs text-slate-700 active:scale-90 transition-all cursor-pointer"
+                title="Mês Anterior"
+              >
+                <ChevronLeft className="w-4 h-4 stroke-[2.5]" />
+              </button>
+
+              <span className="text-xs sm:text-sm font-black text-slate-800 px-2 min-w-[110px] text-center tracking-tight">
+                {MONTH_NAMES_PT[month - 1]} {year}
+              </span>
+
+              <button
+                type="button"
+                onClick={handleNextMonth}
+                className="p-1.5 rounded-xl hover:bg-white hover:shadow-xs text-slate-700 active:scale-90 transition-all cursor-pointer"
+                title="Próximo Mês"
+              >
+                <ChevronRight className="w-4 h-4 stroke-[2.5]" />
+              </button>
+
+              {!isCurrentMonth && (
+                <button
+                  type="button"
+                  onClick={handleGoToCurrentMonth}
+                  className="px-2 py-1 ml-0.5 rounded-lg bg-[#6332ec] text-white text-[10px] font-bold hover:bg-purple-700 active:scale-95 transition-all shadow-xs"
+                  title="Voltar para o mês atual"
+                >
+                  Hoje
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Days of week header */}
@@ -81,7 +182,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             const dayExpenses = expensesByDate[dateStr] || [];
 
             const totalAmount = dayExpenses.reduce((sum, e) => sum + e.amount, 0);
-            const hasPending = dayExpenses.some((e) => e.status === 'pending');
             const hasOverdue = dayExpenses.some((e) => isOverdue(e.dueDate, e.status));
             const allPaid = dayExpenses.length > 0 && dayExpenses.every((e) => e.status === 'paid');
             const isToday = isDueToday(dateStr);
@@ -185,19 +285,38 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               return (
                 <div key={e.id} className="py-3 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
+                    {/* Circle Check Toggle */}
                     <button
                       type="button"
                       onClick={() => onToggleStatus(e.id)}
-                      className={`w-7 h-7 rounded-full flex items-center justify-center transition-all ${
+                      className={`w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer ${
                         isPaid
-                          ? 'bg-emerald-500 text-white'
+                          ? 'bg-emerald-500 text-white shadow-sm'
                           : 'border-2 border-slate-300 hover:border-[#6332ec]'
                       }`}
                     >
                       {isPaid && <span className="text-xs font-bold">✓</span>}
                     </button>
-                    <div>
-                      <span className={`text-sm font-bold block ${isPaid ? 'line-through text-slate-400' : 'text-slate-900'}`}>
+
+                    {/* Small Image / Icon Badge */}
+                    <div
+                      className={`w-8 h-8 rounded-xl ${
+                        e.iconBg || 'bg-purple-100 text-purple-800'
+                      } flex items-center justify-center text-base shrink-0 shadow-2xs font-bold`}
+                    >
+                      {e.icon || '🧾'}
+                    </div>
+
+                    <div
+                      className="cursor-pointer"
+                      onClick={() => onEdit?.(e)}
+                      title="Toque para editar esta conta"
+                    >
+                      <span
+                        className={`text-sm font-bold block ${
+                          isPaid ? 'line-through text-slate-400' : 'text-slate-900 hover:text-[#6332ec]'
+                        }`}
+                      >
                         {e.description}
                       </span>
                       <span className="text-xs text-slate-400">
@@ -205,9 +324,44 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       </span>
                     </div>
                   </div>
-                  <span className={`text-sm font-black ${isPaid ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
-                    {formatBRL(e.amount)}
-                  </span>
+
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`text-sm font-black ${
+                        isPaid ? 'text-slate-400 line-through' : 'text-slate-900'
+                      }`}
+                    >
+                      {formatBRL(e.amount)}
+                    </span>
+
+                    {/* Quick Edit and Delete buttons */}
+                    <div className="flex items-center gap-0.5">
+                      {onEdit && (
+                        <button
+                          type="button"
+                          onClick={() => onEdit(e)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-[#6332ec] hover:bg-purple-50 transition-colors cursor-pointer"
+                          title="Editar esta conta"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      {onDelete && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm(`Deseja realmente excluir "${e.description}"?`)) {
+                              onDelete(e.id);
+                            }
+                          }}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                          title="Excluir esta conta"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
               );
             })}

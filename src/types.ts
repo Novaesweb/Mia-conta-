@@ -45,6 +45,8 @@ export interface Expense {
   status: ExpenseStatus;
   paidAt?: string | null; // ISO string or YYYY-MM-DD
   type: ExpenseType;
+  icon?: string;
+  iconBg?: string;
   installmentDetails?: InstallmentDetails;
   recurringDetails?: RecurringDetails;
   notes?: string;
@@ -65,6 +67,8 @@ export interface InstallmentGroup {
   lastDueDate: string; // YYYY-MM-DD
   createdAt: string;
   notes?: string;
+  icon?: string;
+  iconBg?: string;
   status: 'active' | 'completed';
 }
 
@@ -77,6 +81,8 @@ export interface RecurringTemplate {
   paymentMethod: PaymentMethod;
   active: boolean;
   notes?: string;
+  icon?: string;
+  iconBg?: string;
   createdAt: string;
 }
 

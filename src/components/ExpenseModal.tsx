@@ -8,9 +8,17 @@ import {
   DollarSign,
   FileText,
   Check,
+  Smile,
+  Trash2,
 } from 'lucide-react';
 import { Expense, ExpenseCategory, PaymentMethod, ExpenseType } from '../types';
-import { CATEGORIES, PAYMENT_METHODS, CATEGORY_COLORS, formatBRL } from '../lib/constants';
+import {
+  CATEGORIES,
+  PAYMENT_METHODS,
+  CATEGORY_COLORS,
+  formatBRL,
+  ACCOUNT_ICONS,
+} from '../lib/constants';
 
 interface ExpenseModalProps {
   isOpen: boolean;
@@ -27,6 +35,8 @@ interface ExpenseModalProps {
     firstDueDate: string;
     firstPaid: boolean;
     notes?: string;
+    icon?: string;
+    iconBg?: string;
   }) => void;
   onSaveRecurring: (params: {
     title: string;
@@ -35,9 +45,12 @@ interface ExpenseModalProps {
     category: ExpenseCategory;
     paymentMethod: PaymentMethod;
     notes?: string;
+    icon?: string;
+    iconBg?: string;
   }) => void;
   editingExpense?: Expense | null;
   onUpdateExpense?: (expense: Expense) => void;
+  onDeleteExpense?: (id: string) => void;
 }
 
 export const ExpenseModal: React.FC<ExpenseModalProps> = ({
@@ -49,8 +62,10 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
   onSaveRecurring,
   editingExpense,
   onUpdateExpense,
+  onDeleteExpense,
 }) => {
   const [tab, setTab] = useState<ExpenseType>('single');
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   // Form Fields
   const [description, setDescription] = useState('');
@@ -60,6 +75,24 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('PIX');
   const [notes, setNotes] = useState('');
   const [status, setStatus] = useState<'pending' | 'paid'>('pending');
+
+  // Small Image / Icon state
+  const [selectedIcon, setSelectedIcon] = useState<string>('🏠');
+  const [selectedIconBg, setSelectedIconBg] = useState<string>('bg-blue-100 text-blue-800');
+  const [iconFilter, setIconFilter] = useState<'all' | 'essential' | 'services' | 'lifestyle'>('all');
+
+  const filteredIcons = ACCOUNT_ICONS.filter((item) => {
+    if (iconFilter === 'essential') {
+      return ['moradia', 'luz_lampada', 'agua', 'alimentacao', 'saude', 'medico', 'filhos'].includes(item.id);
+    }
+    if (iconFilter === 'services') {
+      return ['cartao', 'servicos', 'wifi', 'celular', 'boleto', 'banco', 'tv_assinatura', 'seguro', 'trabalho'].includes(item.id);
+    }
+    if (iconFilter === 'lifestyle') {
+      return ['transporte', 'gasolina', 'onibus', 'delivery', 'compras', 'lazer', 'games', 'pet', 'academia', 'viagem', 'cafe', 'roupas', 'beleza', 'festa', 'churrasco', 'reforma', 'limpeza'].includes(item.id);
+    }
+    return true;
+  });
 
   // Installment Specific Fields
   const [installmentsCount, setInstallmentsCount] = useState<number>(3);
@@ -76,6 +109,7 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
     if (!isOpen) return;
 
     if (editingExpense) {
+      setConfirmDelete(false);
       setTab(editingExpense.type);
       setDescription(editingExpense.description);
       setAmount(String(editingExpense.amount));
@@ -84,6 +118,17 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
       setPaymentMethod(editingExpense.paymentMethod);
       setNotes(editingExpense.notes || '');
       setStatus(editingExpense.status);
+
+      if (editingExpense.icon) {
+        setSelectedIcon(editingExpense.icon);
+        setSelectedIconBg(editingExpense.iconBg || 'bg-purple-100 text-purple-800');
+      } else {
+        const match =
+          ACCOUNT_ICONS.find((i) => i.categoryDefault === editingExpense.category) ||
+          ACCOUNT_ICONS[0];
+        setSelectedIcon(match.emoji);
+        setSelectedIconBg(match.bg);
+      }
     } else {
       const today = new Date();
       const currentDay = String(today.getDate()).padStart(2, '0');
@@ -98,6 +143,11 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
       setNotes('');
       setStatus('pending');
 
+      const defaultMatch =
+        ACCOUNT_ICONS.find((i) => i.categoryDefault === 'Moradia') || ACCOUNT_ICONS[0];
+      setSelectedIcon(defaultMatch.emoji);
+      setSelectedIconBg(defaultMatch.bg);
+
       setInstallmentsCount(3);
       setInstallmentCalcMode('total');
       setInstallmentTotalAmount('');
@@ -106,6 +156,16 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
       setRecurringDueDay(today.getDate());
     }
   }, [isOpen, editingExpense, currentMonthKey]);
+
+  // When category changes, auto-select matching icon as a convenient default
+  const handleCategoryChange = (newCat: ExpenseCategory) => {
+    setCategory(newCat);
+    const match = ACCOUNT_ICONS.find((i) => i.categoryDefault === newCat);
+    if (match) {
+      setSelectedIcon(match.emoji);
+      setSelectedIconBg(match.bg);
+    }
+  };
 
   // Installment calculations
   const handleTotalAmountChange = (valStr: string) => {
@@ -166,6 +226,8 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
         paymentMethod,
         notes: notes.trim(),
         status,
+        icon: selectedIcon,
+        iconBg: selectedIconBg,
         updatedAt: new Date().toISOString(),
       });
       onClose();
@@ -186,6 +248,8 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
         status,
         paidAt: status === 'paid' ? new Date().toISOString() : null,
         type: 'single',
+        icon: selectedIcon,
+        iconBg: selectedIconBg,
         notes: notes.trim(),
       });
     } else if (tab === 'installment') {
@@ -203,6 +267,8 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
         firstDueDate: dueDate,
         firstPaid,
         notes: notes.trim(),
+        icon: selectedIcon,
+        iconBg: selectedIconBg,
       });
     } else if (tab === 'recurring') {
       const parsedAmount = parseFloat(amount.replace(',', '.'));
@@ -215,6 +281,8 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
         category,
         paymentMethod,
         notes: notes.trim(),
+        icon: selectedIcon,
+        iconBg: selectedIconBg,
       });
     }
 
@@ -228,11 +296,11 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
         <div className="flex items-center justify-between px-3.5 sm:px-4 py-3 border-b border-slate-800 bg-slate-900 shrink-0">
           <div>
             <h3 className="text-sm sm:text-base font-bold text-white">
-              {editingExpense ? 'Editar Despesa' : 'Nova Despesa'}
+              {editingExpense ? 'Editar Dívida / Conta' : 'Nova Despesa'}
             </h3>
             <p className="text-[11px] text-slate-400">
               {editingExpense
-                ? 'Atualize os dados da conta'
+                ? 'Altere o nome, valor, data de vencimento ou exclua esta dívida'
                 : 'Cadastre contas avulsas, compras parceladas ou fixas'}
             </p>
           </div>
@@ -291,6 +359,117 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
 
         {/* Form Body - Scrollable */}
         <form onSubmit={handleSubmit} className="overflow-y-auto p-3.5 sm:p-4 space-y-3 flex-1">
+          {/* Small Image / Icon Selector (37 Ícones Selecionáveis com categorias e prévia) */}
+          <div className="bg-slate-950/60 border border-slate-800 p-2.5 rounded-2xl">
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-slate-300 font-bold text-xs flex items-center gap-1.5">
+                <span>Imagem Pequena / Ícone:</span>
+              </label>
+              <span className="text-[10px] text-slate-400 font-medium">Toque para selecionar</span>
+            </div>
+
+            {/* Selected Icon Preview Card */}
+            <div className="flex items-center gap-2.5 p-2 bg-slate-900 border border-slate-800 rounded-xl mb-2.5 shadow-sm">
+              <div
+                className={`w-10 h-10 rounded-xl ${selectedIconBg} flex items-center justify-center text-2xl shrink-0 shadow-md ring-2 ring-[#6332ec]/40`}
+              >
+                {selectedIcon}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                  <span>{ACCOUNT_ICONS.find((i) => i.emoji === selectedIcon)?.label || 'Personalizado'}</span>
+                  <span className="text-[10px] px-1.5 py-0.2 bg-emerald-500/20 text-emerald-300 rounded-md font-semibold">
+                    Ativo
+                  </span>
+                </div>
+                <div className="text-[10px] text-slate-400 truncate mt-0.5">
+                  Esta imagem pequena aparecerá nas listas e no calendário da sua conta
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Filter Categories */}
+            <div className="flex items-center gap-1 mb-2 overflow-x-auto no-scrollbar pb-0.5 text-[10px] font-semibold">
+              <button
+                type="button"
+                onClick={() => setIconFilter('all')}
+                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                  iconFilter === 'all'
+                    ? 'bg-[#6332ec] text-white font-bold'
+                    : 'bg-slate-900 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Todos ({ACCOUNT_ICONS.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setIconFilter('essential')}
+                className={`px-2 py-1 rounded-lg transition-all cursor-pointer ${
+                  iconFilter === 'essential'
+                    ? 'bg-[#6332ec] text-white font-bold'
+                    : 'bg-slate-900 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Casa & Essenciais
+              </button>
+              <button
+                type="button"
+                onClick={() => setIconFilter('services')}
+                className={`px-2 py-1 rounded-lg transition-all cursor-pointer ${
+                  iconFilter === 'services'
+                    ? 'bg-[#6332ec] text-white font-bold'
+                    : 'bg-slate-900 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Contas & Boletos
+              </button>
+              <button
+                type="button"
+                onClick={() => setIconFilter('lifestyle')}
+                className={`px-2 py-1 rounded-lg transition-all cursor-pointer ${
+                  iconFilter === 'lifestyle'
+                    ? 'bg-[#6332ec] text-white font-bold'
+                    : 'bg-slate-900 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Dia a Dia & Lazer
+              </button>
+            </div>
+
+            {/* Icons Grid: Clean scrollable grid so all images are easily clickable */}
+            <div className="grid grid-cols-5 sm:grid-cols-6 gap-1.5 p-1.5 bg-slate-900/90 border border-slate-800 rounded-xl max-h-40 overflow-y-auto pr-1">
+              {filteredIcons.map((item) => {
+                const isSelected = selectedIcon === item.emoji;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedIcon(item.emoji);
+                      setSelectedIconBg(item.bg);
+                    }}
+                    className={`h-13 rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer relative p-1 ${
+                      isSelected
+                        ? 'bg-[#6332ec] text-white shadow-md ring-2 ring-purple-400 scale-102'
+                        : 'bg-slate-950/70 hover:bg-slate-800 text-slate-300'
+                    }`}
+                    title={item.label}
+                  >
+                    <span className="text-xl leading-none">{item.emoji}</span>
+                    <span className="text-[8px] leading-tight font-medium mt-1 truncate max-w-full text-center">
+                      {item.label}
+                    </span>
+                    {isSelected && (
+                      <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-400 text-slate-950 text-[9px] font-black flex items-center justify-center shadow-sm">
+                        ✓
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Description - 16px text-base on mobile to avoid iOS Safari zoom */}
           <div>
             <label className="block text-slate-300 font-medium text-xs mb-1">
@@ -522,32 +701,32 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
             </div>
           </div>
 
-          {/* Status option for single accounts */}
-          {tab === 'single' && !editingExpense && (
+          {/* Status option for single accounts OR when editing */}
+          {(tab === 'single' || !!editingExpense) && (
             <div className="flex items-center gap-2 pt-0.5 text-xs">
-              <span className="text-slate-300 font-medium">Status inicial:</span>
+              <span className="text-slate-300 font-medium">Status da Conta:</span>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setStatus('pending')}
-                  className={`px-2.5 py-1 rounded-lg border text-xs font-semibold transition-all ${
+                  className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
                     status === 'pending'
-                      ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
-                      : 'bg-slate-800/60 border-slate-700 text-slate-400'
+                      ? 'bg-amber-500/20 border-amber-500/40 text-amber-300 shadow-sm'
+                      : 'bg-slate-800/60 border-slate-700 text-slate-400 hover:text-white'
                   }`}
                 >
-                  Pendente
+                  ⏳ Pendente
                 </button>
                 <button
                   type="button"
                   onClick={() => setStatus('paid')}
-                  className={`px-2.5 py-1 rounded-lg border text-xs font-semibold transition-all ${
+                  className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
                     status === 'paid'
-                      ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
-                      : 'bg-slate-800/60 border-slate-700 text-slate-400'
+                      ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300 shadow-sm'
+                      : 'bg-slate-800/60 border-slate-700 text-slate-400 hover:text-white'
                   }`}
                 >
-                  Já Pago
+                  ✅ Já Pago
                 </button>
               </div>
             </div>
@@ -568,21 +747,48 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
           </div>
 
           {/* Sticky Actions Footer */}
-          <div className="flex items-center justify-end gap-2 pt-2.5 border-t border-slate-800 sticky bottom-0 bg-slate-900 pb-1">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium text-xs transition-colors"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-xl bg-[#6332ec] hover:bg-[#5225d3] text-white font-bold text-xs transition-all shadow-md shadow-purple-600/30 active:scale-95 flex items-center gap-1.5"
-            >
-              <Check className="w-3.5 h-3.5" />
-              <span>{editingExpense ? 'Salvar Alterações' : 'Cadastrar Despesa'}</span>
-            </button>
+          <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-800 sticky bottom-0 bg-slate-900 pb-1">
+            {editingExpense && onDeleteExpense ? (
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirmDelete) {
+                    onDeleteExpense(editingExpense.id);
+                    onClose();
+                  } else {
+                    setConfirmDelete(true);
+                  }
+                }}
+                className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 ${
+                  confirmDelete
+                    ? 'bg-rose-600 text-white animate-pulse shadow-md shadow-rose-600/30'
+                    : 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30'
+                }`}
+                title="Excluir esta dívida definitivamente"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{confirmDelete ? 'Confirmar Exclusão?' : 'Excluir Dívida'}</span>
+              </button>
+            ) : (
+              <div />
+            )}
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium text-xs transition-colors cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-[#6332ec] hover:bg-[#5225d3] text-white font-bold text-xs transition-all shadow-md shadow-purple-600/30 active:scale-95 flex items-center gap-1.5 cursor-pointer"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>{editingExpense ? 'Salvar Alterações' : 'Cadastrar Despesa'}</span>
+              </button>
+            </div>
           </div>
         </form>
       </div>

@@ -1,8 +1,13 @@
 import { Expense } from '../types';
-import { formatBRL, IMPACT_AND_MOTIVATIONAL_PHRASES } from './constants';
+import {
+  formatBRL,
+  IMPACT_AND_MOTIVATIONAL_PHRASES,
+  MORNING_REMINDER_PHRASES,
+} from './constants';
 
 const NOTIFIED_STORAGE_KEY_PREFIX = 'contas_notified_due_v1_';
 const NOTIFICATION_PERMISSION_REQUESTED_KEY = 'contas_notif_requested_v1';
+const MORNING_NOTIFIED_KEY_PREFIX = 'contas_morning_notified_v1_';
 
 // Format YYYY-MM-DD to DD/MM/YYYY
 export function formatDisplayDate(dateStr: string): string {
@@ -332,4 +337,59 @@ export function checkAndNotify3DaysDue(expenses: Expense[]): Expense[] {
   }
 
   return newlyNotified;
+}
+
+// 6. Get a random morning reminder phrase (from the 25 phrases)
+export function getRandomMorningPhrase(): string {
+  const index = Math.floor(Math.random() * MORNING_REMINDER_PHRASES.length);
+  return MORNING_REMINDER_PHRASES[index];
+}
+
+// 7. Send a cheerful morning notification with bill reminder
+export function notifyMorningReminder(pendingCount?: number, pendingTotal?: number): string {
+  const phrase = getRandomMorningPhrase();
+  playNotificationSound('success');
+
+  let title = '☀️ Bom Dia! Lembrete do PingDin';
+  let body = phrase;
+
+  if (pendingCount && pendingCount > 0 && pendingTotal) {
+    title = `☀️ Bom Dia! Você tem ${pendingCount} conta${pendingCount > 1 ? 's' : ''} para pagar`;
+    body = `${phrase}\nVocê tem ${formatBRL(pendingTotal)} pendente${pendingCount > 1 ? 's' : ''} no mês. Toque para conferir!`;
+  }
+
+  sendBrowserNotification(title, {
+    body,
+    tag: `morning-reminder-${Date.now()}`,
+  });
+
+  return phrase;
+}
+
+// 8. Automatic Morning Check: fires in the morning (5am - 12pm) once per day if user has pending bills
+export function checkAndNotifyMorningGreeting(expenses: Expense[]): string | null {
+  const now = new Date();
+  const currentHour = now.getHours();
+
+  // Only run during morning hours (5h to 12h)
+  if (currentHour < 5 || currentHour >= 12) {
+    return null;
+  }
+
+  const todayKey = now.toISOString().slice(0, 10);
+  const storageKey = `${MORNING_NOTIFIED_KEY_PREFIX}${todayKey}`;
+  const alreadyNotifiedToday = localStorage.getItem(storageKey);
+
+  if (alreadyNotifiedToday) {
+    return null;
+  }
+
+  const pending = expenses.filter((e) => e.status === 'pending');
+  if (pending.length === 0) {
+    return null;
+  }
+
+  localStorage.setItem(storageKey, 'true');
+  const pendingTotal = pending.reduce((sum, e) => sum + e.amount, 0);
+  return notifyMorningReminder(pending.length, pendingTotal);
 }

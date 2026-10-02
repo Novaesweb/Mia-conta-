@@ -170,6 +170,8 @@ export function createInstallmentPurchase(params: {
   firstDueDate: string;
   firstPaid: boolean;
   notes?: string;
+  icon?: string;
+  iconBg?: string;
 }): { group: InstallmentGroup; expenses: Expense[] } {
   const groupId = `inst-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
   const now = new Date().toISOString();
@@ -190,6 +192,8 @@ export function createInstallmentPurchase(params: {
     lastDueDate,
     createdAt: now,
     notes: params.notes,
+    icon: params.icon,
+    iconBg: params.iconBg,
     status: params.firstPaid && params.installmentsCount === 1 ? 'completed' : 'active',
   };
 
@@ -214,6 +218,8 @@ export function createInstallmentPurchase(params: {
       status: isFirstAndPaid ? 'paid' : 'pending',
       paidAt: isFirstAndPaid ? todayStr : null,
       type: 'installment',
+      icon: params.icon,
+      iconBg: params.iconBg,
       installmentDetails: {
         installmentId: groupId,
         installmentNumber: i,
@@ -270,6 +276,8 @@ export function ensureRecurringForMonth(
         paymentMethod: template.paymentMethod,
         status: 'pending',
         type: 'recurring',
+        icon: template.icon,
+        iconBg: template.iconBg,
         recurringDetails: {
           recurringTemplateId: template.id,
           isAutomatic: template.paymentMethod === 'Débito Automático',

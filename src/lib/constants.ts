@@ -96,6 +96,80 @@ export const IMPACT_AND_MOTIVATIONAL_PHRASES: Array<{ text: string; type: 'impac
   { text: 'A calma de um orçamento planejado não tem concorrente no mercado! 🍃☕', type: 'motivational' },
   { text: 'Hoje é um ótimo momento para dar o check que faltava e relaxar! ✅🌴', type: 'motivational' },
   { text: 'A disciplina de hoje é a tranquilidade absoluta de amanhã. Continue firme! 🦾⭐', type: 'motivational' },
+
+  // Mais 18 Frases Extras Engraçadas & Motivacionais
+  { text: 'Minha conta bancária faz dieta sem eu pedir! 💸🥗', type: 'funny' },
+  { text: 'Boleto pago é melhor do que massagem nas costas! 💆‍♂️✨', type: 'funny' },
+  { text: 'Se controle financeiro fosse esporte olímpico, hoje eu levava o ouro! 🥇🏟️', type: 'funny' },
+  { text: 'O segredo do sucesso é não deixar a fatura descobrir quanto você se divertiu! 🤫🎉', type: 'funny' },
+  { text: 'Não reclame do boleto: ele só existe porque você teve coragem de viver! 🦁🧾', type: 'funny' },
+  { text: 'Dinheiro bem cuidado multiplica; dinheiro ignorado evapora! 💧💨', type: 'motivational' },
+  { text: 'Hoje o meu saldo sorriu para mim... e eu chorei de emoção! 🥹💵', type: 'funny' },
+  { text: 'Cuidado com o "só uma parcelinha": de grão em grão a galinha estoura o cartão! 🐔💳', type: 'funny' },
+  { text: 'A melhor vingança contra a inflação é pagar tudo à vista e com desconto! 🎯🏷️', type: 'motivational' },
+  { text: 'Menos "compre por impulso" e mais "investi com orgulho"! 🚀💎', type: 'motivational' },
+  { text: 'Quem organiza o mês dorme igual bebê e acorda igual rei! 👑😴', type: 'motivational' },
+  { text: 'A paz de não ter cobrador te ligando não tem preço no Serasa! 📞🚫', type: 'funny' },
+  { text: 'O café te acorda, mas o boleto no vencimento te deixa ligadão em 220V! ⚡☕', type: 'funny' },
+  { text: 'Viva de acordo com o seu bolso, não de acordo com o story dos outros! 📱🙅‍♂️', type: 'motivational' },
+  { text: 'Conta paga é medalha de honra ao mérito da vida adulta! 🎖️🧑‍💼', type: 'funny' },
+  { text: 'Mais vale um real no cofrinho do que dez reais na mão do banco cobrando juros! 🏦🐷', type: 'motivational' },
+  { text: 'Quem tem pressa de pagar colhe a calma de sobrar! 🌾🕊️', type: 'motivational' },
+  { text: 'O futuro é feito das escolhas que você faz hoje com a sua carteira! 🔮🪙', type: 'motivational' },
+
+  // + 18 Novas Frases de Impacto & Humor
+  { text: 'Dinheiro não traz felicidade, mas pagar boleto e sobrar troco chega bem perto! 🥳💸', type: 'funny' },
+  { text: 'Não deixe para amanhã a conta que vence hoje. Juros não dormem em serviço! ⏳🚫', type: 'motivational' },
+  { text: 'Cartão de crédito é igual fogo: aquece se souber usar, queima se descuidar! 🔥💳', type: 'motivational' },
+  { text: 'A sensação de marcar "Pago" é o verdadeiro SPA da alma financeira! 💆‍♀️✅', type: 'funny' },
+  { text: 'Sua independência financeira começa no "não" que você diz aos caprichos de hoje! 🛑💎', type: 'motivational' },
+  { text: 'Se o dinheiro falasse, o meu diria: "Tchau, te vejo no próximo salário!" 👋😂', type: 'funny' },
+  { text: 'Organização financeira não tira a sua liberdade; ela garante que você nunca a perca! 🕊️🔐', type: 'motivational' },
+  { text: 'Boleto vencendo hoje? Respira fundo, dá o play no PIX e segue o jogo vitorioso! 🏆📲', type: 'motivational' },
+  { text: 'Quem tem meta clara não se perde nas promoções que não precisa! 🎯🛍️', type: 'motivational' },
+  { text: 'Minha fatura do cartão é uma montanha-russa de emoções sem cinto de segurança! 🎢🤯', type: 'funny' },
+  { text: 'Cada centavo economizado hoje é um pedaço a mais de sossego amanhã! 🧱🧘‍♂️', type: 'motivational' },
+  { text: 'Pagar as contas antes de gastar com lazer é o superpoder dos adultos de sucesso! 🦸‍♂️💼', type: 'motivational' },
+  { text: 'O melhor café da manhã é aquele acompanhado de todas as contas do dia pagas! 🥐☕', type: 'funny' },
+  { text: 'Seja fiel ao seu orçamento: ele é o mapa que leva até os seus maiores sonhos! 🗺️🌟', type: 'motivational' },
+  { text: 'A vida é curta demais para passar o fim do mês com medo de abrir o aplicativo do banco! 😅📱', type: 'funny' },
+  { text: 'Hoje você dá o primeiro passo, amanhã você colhe a liberdade total! 🚀🪴', type: 'motivational' },
+  { text: 'Poupar não é sobre cortar tudo, é sobre escolher o que realmente importa! ✂️🎯', type: 'motivational' },
+  { text: 'Um brinde a quem olha a fatura e sabe exatamente o que está pagando! 🥂🧾', type: 'motivational' },
+];
+
+// 30 Frases Especiais de Bom Dia com Lembrete de Contas
+export const MORNING_REMINDER_PHRASES: string[] = [
+  '☕ Bom dia! Um café bem forte e um PIX bem feito para começar o dia com o pé direito!',
+  '☀️ Bom dia! O sol já raiou e os boletos também acordaram cheios de energia. Bora zerar essas contas!',
+  '🌅 Bom dia! Nada combina mais com a manhã do que cheirinho de café e comprovante de pagamento no verde.',
+  '🥐 Bom dia! Pão quente na mesa e boletos pagos na gaveta: a verdadeira definição de paz matinal.',
+  '✨ Bom dia, campeão! Hoje é dia de dar tchau para as pendências e começar o dia no controle total.',
+  '🌤️ Bom dia! Acordou disposto? Aproveite essa energia para pagar as contas logo cedo e curtir o resto do dia leve!',
+  '☕ Bom dia! Primeiro o café, depois o boleto, e aí sim o dia começa de verdade!',
+  '🚀 Bom dia! Quem paga cedo não passa sufoco à tarde. Dá uma olhada nas contas de hoje e manda bala!',
+  '🌞 Bom dia! Mais um dia novinho em folha para você mostrar quem é que manda no seu dinheiro!',
+  '🧘‍♂️ Bom dia! Respire fundo, tome uma água e lembre-se: conta paga antes do prazo é paz de espírito o dia todo.',
+  '💪 Bom dia! Força na peruca que o dia promete e as contas de hoje estão prontas para serem liquidadas!',
+  '🐦 Bom dia! Passarinho que acorda cedo bebe água limpa... e quem paga boleto cedo não paga juros!',
+  '🌻 Bom dia! Que o seu dia seja tão produtivo quanto a sua vontade de zerar todas as contas pendentes!',
+  '☕ Bom dia! Acordar sabendo o que tem pra pagar é o primeiro passo para nunca ser pego de surpresa!',
+  '⚡ Bom dia! Energia positiva ativada: confira as contas de hoje e liquide tudo antes do almoço.',
+  '🎯 Bom dia! Meta matinal: 1 xícara de café, 0 desculpas e todas as contas do dia no verde!',
+  '🌈 Bom dia! Comece o dia tirando o peso das pendências da cabeça. Conta paga, mente sã!',
+  '🔋 Bom dia! Bateria recarregada e bolso organizado: hoje você vai vencer mais uma batalha financeira!',
+  '🥪 Bom dia! Tomou seu café da manhã? Agora é hora de alimentar a sua tranquilidade pagando as contas em dia.',
+  '🎉 Bom dia! Hoje pode ser o dia em que você quita aquela parcela chata e fica livre. Bora lá!',
+  '🔔 Bom dia! Passando para dar aquele toque amigo: confira as contas que vencem hoje e evite surpresas.',
+  '🌊 Bom dia! Que o seu dia flua calmo e sem estresse financeiro. Mantenha as contas em dia e relaxe!',
+  '🏆 Bom dia! Grandes conquistas começam com pequenos hábitos matinais. Revise suas despesas e vença!',
+  '💡 Bom dia! O melhor investimento da sua manhã é dedicar 2 minutinhos para deixar suas finanças organizadas.',
+  '👑 Bom dia! O dia é seu, o controle é seu e os boletos não mandam em você. Bora vencer hoje!',
+  '🥞 Bom dia! Desperte com foco: abra o app, dê uma olhadinha nas contas a pagar e sinta o alívio de ter tudo na mão.',
+  '☕ Bom dia com energia! Café passado, disposição lá em cima e controle absoluto das contas de hoje!',
+  '🌟 Bom dia! Que a sua manhã seja iluminada e que você liquide qualquer pendência com facilidade e rapidez!',
+  '⏰ Bom dia! Não deixe a correria do dia apagar o seu planejamento. Verifique as contas hoje cedo!',
+  '🚀 Bom dia! Vamos fazer deste dia um exemplo de disciplina financeira e muito sucesso!',
 ];
 
 export const CATEGORIES: ExpenseCategory[] = [
@@ -109,6 +183,59 @@ export const CATEGORIES: ExpenseCategory[] = [
   'Serviços',
   'Investimentos',
   'Outros',
+];
+
+export interface AccountIconOption {
+  id: string;
+  emoji: string;
+  label: string;
+  bg: string;
+  categoryDefault?: ExpenseCategory;
+}
+
+export const ACCOUNT_ICONS: AccountIconOption[] = [
+  // 10 Já existentes
+  { id: 'moradia', emoji: '🏠', label: 'Casa', bg: 'bg-blue-100 text-blue-800', categoryDefault: 'Moradia' },
+  { id: 'alimentacao', emoji: '🛒', label: 'Mercado', bg: 'bg-amber-100 text-amber-800', categoryDefault: 'Alimentação' },
+  { id: 'transporte', emoji: '🚗', label: 'Carro', bg: 'bg-orange-100 text-orange-800', categoryDefault: 'Transporte' },
+  { id: 'lazer', emoji: '🍿', label: 'Lazer', bg: 'bg-purple-100 text-purple-800', categoryDefault: 'Lazer' },
+  { id: 'saude', emoji: '💊', label: 'Remédio', bg: 'bg-rose-100 text-rose-800', categoryDefault: 'Saúde' },
+  { id: 'educacao', emoji: '📚', label: 'Estudo', bg: 'bg-cyan-100 text-cyan-800', categoryDefault: 'Educação' },
+  { id: 'cartao', emoji: '💳', label: 'Cartão', bg: 'bg-violet-100 text-violet-800', categoryDefault: 'Cartão de Crédito' },
+  { id: 'servicos', emoji: '⚡', label: 'Luz/Energia', bg: 'bg-emerald-100 text-emerald-800', categoryDefault: 'Serviços' },
+  { id: 'investimentos', emoji: '📈', label: 'Investimento', bg: 'bg-teal-100 text-teal-800', categoryDefault: 'Investimentos' },
+  { id: 'outros', emoji: '📦', label: 'Outros', bg: 'bg-slate-100 text-slate-800', categoryDefault: 'Outros' },
+
+  // + 12 Imagens Anteriores
+  { id: 'celular', emoji: '📱', label: 'Celular', bg: 'bg-indigo-100 text-indigo-800' },
+  { id: 'wifi', emoji: '🌐', label: 'Internet', bg: 'bg-sky-100 text-sky-800' },
+  { id: 'agua', emoji: '💧', label: 'Água', bg: 'bg-cyan-100 text-cyan-800' },
+  { id: 'delivery', emoji: '🍕', label: 'Lanche/Pizza', bg: 'bg-red-100 text-red-800' },
+  { id: 'compras', emoji: '🛍️', label: 'Compras', bg: 'bg-pink-100 text-pink-800' },
+  { id: 'gasolina', emoji: '⛽', label: 'Gasolina', bg: 'bg-amber-100 text-amber-800' },
+  { id: 'pet', emoji: '🐶', label: 'Pet/Vet', bg: 'bg-yellow-100 text-yellow-800' },
+  { id: 'academia', emoji: '🏋️', label: 'Academia', bg: 'bg-lime-100 text-lime-800' },
+  { id: 'viagem', emoji: '✈️', label: 'Viagem', bg: 'bg-blue-100 text-blue-800' },
+  { id: 'games', emoji: '🎮', label: 'Streaming/Jogo', bg: 'bg-purple-100 text-purple-800' },
+  { id: 'medico', emoji: '🩺', label: 'Médico/Dentista', bg: 'bg-emerald-100 text-emerald-800' },
+  { id: 'boleto', emoji: '🧾', label: 'Boleto/Taxa', bg: 'bg-zinc-100 text-zinc-800' },
+
+  // + 15 Novas Imagens Pequenas Solicitadas
+  { id: 'luz_lampada', emoji: '💡', label: 'Energia/Luz', bg: 'bg-yellow-100 text-yellow-800' },
+  { id: 'filhos', emoji: '👶', label: 'Filhos/Creche', bg: 'bg-pink-100 text-pink-800' },
+  { id: 'roupas', emoji: '👗', label: 'Moda/Roupas', bg: 'bg-purple-100 text-purple-800' },
+  { id: 'beleza', emoji: '💇', label: 'Salão/Beleza', bg: 'bg-fuchsia-100 text-fuchsia-800' },
+  { id: 'presente', emoji: '🎁', label: 'Presente', bg: 'bg-rose-100 text-rose-800' },
+  { id: 'seguro', emoji: '🛡️', label: 'Seguro', bg: 'bg-blue-100 text-blue-800' },
+  { id: 'banco', emoji: '🏦', label: 'Financ./Banco', bg: 'bg-indigo-100 text-indigo-800' },
+  { id: 'cafe', emoji: '☕', label: 'Café/Padaria', bg: 'bg-amber-100 text-amber-800' },
+  { id: 'reforma', emoji: '🔨', label: 'Reforma/Obra', bg: 'bg-orange-100 text-orange-800' },
+  { id: 'limpeza', emoji: '🧼', label: 'Limpeza/Faxina', bg: 'bg-teal-100 text-teal-800' },
+  { id: 'onibus', emoji: '🚌', label: 'Ônibus/Metrô', bg: 'bg-cyan-100 text-cyan-800' },
+  { id: 'churrasco', emoji: '🥩', label: 'Açougue/Carnes', bg: 'bg-red-100 text-red-800' },
+  { id: 'tv_assinatura', emoji: '📺', label: 'TV/Streaming', bg: 'bg-violet-100 text-violet-800' },
+  { id: 'festa', emoji: '🎂', label: 'Festa/Niver', bg: 'bg-pink-100 text-pink-800' },
+  { id: 'trabalho', emoji: '💼', label: 'MEI/Impostos', bg: 'bg-slate-100 text-slate-800' },
 ];
 
 export const CATEGORY_COLORS: Record<ExpenseCategory, { bg: string; text: string; border: string; badge: string; hex: string }> = {
