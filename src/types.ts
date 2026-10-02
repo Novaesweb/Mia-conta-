@@ -36,6 +36,7 @@ export interface RecurringDetails {
 
 export interface Expense {
   id: string;
+  userId?: string;
   description: string;
   amount: number;
   dueDate: string; // YYYY-MM-DD
@@ -56,6 +57,7 @@ export interface Expense {
 
 export interface InstallmentGroup {
   id: string;
+  userId?: string;
   title: string;
   category: ExpenseCategory;
   paymentMethod: PaymentMethod;
@@ -74,6 +76,7 @@ export interface InstallmentGroup {
 
 export interface RecurringTemplate {
   id: string;
+  userId?: string;
   title: string;
   amount: number;
   dueDay: number; // 1 - 31
@@ -87,6 +90,7 @@ export interface RecurringTemplate {
 }
 
 export interface UserFinancialSettings {
+  userId?: string;
   monthlyIncome: number; // Renda mensal líquida para cálculo de saldo livre
   currency: string;
   phraseIntervalSeconds: number; // default 60

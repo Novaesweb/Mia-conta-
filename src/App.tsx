@@ -35,6 +35,7 @@ import {
   exportMonthToCSV,
   exportFullBackupJSON,
   importBackupJSON,
+  clearUserData,
   clearAllLocalData,
   DEFAULT_SETTINGS,
 } from './lib/storage';
@@ -86,7 +87,6 @@ import {
   formatDisplayDate,
 } from './lib/notifications';
 import { formatBRL } from './lib/constants';
-import { Bell, Download } from 'lucide-react';
 
 export default function App() {
   // Session & Authentication State
@@ -96,6 +96,13 @@ export default function App() {
   const [currentAuthUser, setCurrentAuthUser] = useState<{ id: string; name: string; whatsapp: string } | null>(
     () => initialSession.user || (initialSession.isAdmin ? { id: 'admin', name: 'Lucas Alencar', whatsapp: '' } : null)
   );
+
+  // Active User ID for complete logical separation
+  const activeUserId = useMemo(() => {
+    if (currentAuthUser?.id) return currentAuthUser.id;
+    if (isAdmin) return 'admin';
+    return 'user';
+  }, [currentAuthUser, isAdmin]);
 
   // Account Requests & Approval Panel
   const [accountRequests, setAccountRequests] = useState<AccountRequest[]>([]);
@@ -118,7 +125,7 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isFirebaseConnected, setIsFirebaseConnected] = useState<boolean>(false);
 
-  // Application Data States (Clean, 0 mock data)
+  // Application Data States (Isolated per activeUserId)
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [installmentGroups, setInstallmentGroups] = useState<InstallmentGroup[]>([]);
   const [recurringTemplates, setRecurringTemplates] = useState<RecurringTemplate[]>([]);
@@ -129,25 +136,25 @@ export default function App() {
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
 
-  // Realtime subscription for account creation & approval notifications
+  // Realtime subscription for account creation & approval notifications (Admin only)
   useEffect(() => {
     const unsubscribeAccounts = subscribeToAccountRequests((requests) => {
       setAccountRequests(requests);
       const pendingCount = requests.filter((r) => r.status === 'pending').length;
 
       // Realtime notification when a new account is registered while in the app!
-      if (prevPendingCountRef.current > 0 && pendingCount > prevPendingCountRef.current) {
+      if (isAdmin && prevPendingCountRef.current > 0 && pendingCount > prevPendingCountRef.current) {
         const latest = requests.find((r) => r.status === 'pending');
         if (latest) {
           toast(
             (t) => (
-              <div className="flex flex-col gap-1 text-xs">
-                <div className="flex items-center gap-1.5 font-bold text-amber-400">
+              <div className="flex flex-col gap-1 text-xs text-left">
+                <div className="flex items-center gap-1.5 font-bold text-amber-500">
                   <span className="text-base">🔔</span>
                   <span>Novo cadastro para aprovar!</span>
                 </div>
-                <div className="text-slate-300">
-                  <strong className="text-white">{latest.name}</strong> ({latest.whatsapp})
+                <div className="text-slate-700">
+                  <strong className="text-slate-900">{latest.name}</strong> ({latest.whatsapp})
                 </div>
                 <button
                   type="button"
@@ -155,7 +162,7 @@ export default function App() {
                     toast.dismiss(t.id);
                     setIsApprovalPanelOpen(true);
                   }}
-                  className="mt-1 px-2.5 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded text-[11px] font-bold self-start"
+                  className="mt-1 px-2.5 py-1 bg-[#6332ec] hover:bg-[#4d16c9] text-white rounded text-[11px] font-bold self-start cursor-pointer"
                 >
                   Abrir Aprovações
                 </button>
@@ -171,74 +178,74 @@ export default function App() {
     return () => {
       unsubscribeAccounts();
     };
-  }, []);
+  }, [isAdmin]);
 
-  // 1. Initial Load from Local Storage Cache
+  // 1. Initial Load & Switch of User Data (strictly scoped to activeUserId)
   useEffect(() => {
-    const cached = loadStoredData();
+    if (!isUnlocked || !activeUserId) return;
+
+    const cached = loadStoredData(activeUserId);
     setExpenses(cached.expenses);
     setInstallmentGroups(cached.installmentGroups);
     setRecurringTemplates(cached.recurringTemplates);
     setSettings(cached.settings);
-  }, []);
+  }, [isUnlocked, activeUserId]);
 
   // 3-Day upcoming bills notification check & sync to background Service Worker
   useEffect(() => {
-    if (expenses.length > 0) {
+    if (expenses.length > 0 && isUnlocked) {
       // Sync pending bills to Service Worker & IndexedDB so background checks work even with app closed
       syncUpcomingBillsToServiceWorker(expenses);
 
-      if (isUnlocked) {
-        const due3Days = checkAndNotify3DaysDue(expenses);
-        if (due3Days.length > 0) {
-          toast(
-            (t) => (
-              <div className="flex flex-col gap-1 text-xs">
-                <div className="flex items-center gap-1.5 font-bold text-amber-400">
-                  <span className="text-base">⏰</span>
-                  <span>Conta vencendo em 3 dias!</span>
-                </div>
-                <div className="text-slate-200">
-                  {due3Days.length === 1 ? (
-                    <>
-                      <strong>{due3Days[0].description}</strong> ({formatBRL(due3Days[0].amount)}) vence em{' '}
-                      {formatDisplayDate(due3Days[0].dueDate)}.
-                    </>
-                  ) : (
-                    `Você tem ${due3Days.length} contas vencendo em 3 dias.`
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    toast.dismiss(t.id);
-                    setIsRemindersModalOpen(true);
-                  }}
-                  className="mt-1 px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded text-[11px] self-start shadow-sm"
-                >
-                  Ver Lembretes
-                </button>
+      const due3Days = checkAndNotify3DaysDue(expenses);
+      if (due3Days.length > 0) {
+        toast(
+          (t) => (
+            <div className="flex flex-col gap-1 text-xs text-left">
+              <div className="flex items-center gap-1.5 font-bold text-amber-600">
+                <span className="text-base">⏰</span>
+                <span>Conta vencendo em 3 dias!</span>
               </div>
-            ),
-            { duration: 9000 }
-          );
-        }
+              <div className="text-slate-700">
+                {due3Days.length === 1 ? (
+                  <>
+                    <strong className="text-slate-900">{due3Days[0].description}</strong> ({formatBRL(due3Days[0].amount)}) vence em{' '}
+                    {formatDisplayDate(due3Days[0].dueDate)}.
+                  </>
+                ) : (
+                  `Você tem ${due3Days.length} contas vencendo em 3 dias.`
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  toast.dismiss(t.id);
+                  setIsRemindersModalOpen(true);
+                }}
+                className="mt-1 px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded text-[11px] self-start shadow-xs cursor-pointer"
+              >
+                Ver Lembretes
+              </button>
+            </div>
+          ),
+          { duration: 9000 }
+        );
+      }
 
-        // Morning bills reminder & greeting check (fires between 5h and 12h)
-        const morningGreeting = checkAndNotifyMorningGreeting(expenses);
-        if (morningGreeting) {
-          toast(morningGreeting, {
-            icon: '☀️',
-            style: {
-              background: '#ffffff',
-              color: '#78350f',
-              fontWeight: 'bold',
-              fontSize: '13px',
-              border: '1px solid #fef3c7',
-            },
-            duration: 8000,
-          });
-        }
+      // Morning bills reminder & greeting check
+      const morningGreeting = checkAndNotifyMorningGreeting(expenses);
+      if (morningGreeting) {
+        toast(morningGreeting, {
+          icon: '☀️',
+          style: {
+            background: '#ffffff',
+            color: '#78350f',
+            fontWeight: 'bold',
+            fontSize: '13px',
+            border: '1px solid #fef3c7',
+          },
+          duration: 8000,
+        });
       }
     }
   }, [expenses, isUnlocked]);
@@ -246,121 +253,109 @@ export default function App() {
   // Reminders / upcoming bills data
   const remindersData = useMemo(() => getUpcomingDueBills(expenses), [expenses]);
 
-  // 2. Reliable Firebase Connection & Realtime Cloud Sync
+  // 2. Reliable Firebase Connection & Realtime Cloud Sync Isolated per activeUserId
   useEffect(() => {
+    if (!isUnlocked || !activeUserId) return;
     let unsubscribeFirestore: (() => void) | null = null;
 
     ensureAppAuthenticated()
-      .then((user) => {
+      .then(async (user) => {
         if (user) {
           setCurrentUser(user);
           setIsFirebaseConnected(true);
+
+          try {
+            await syncUserProfile(user);
+
+            // Fetch cloud data for this specific activeUserId
+            const remoteData = await fetchAllFirestoreData(activeUserId);
+            const cached = loadStoredData(activeUserId);
+
+            // Safely merge local and remote without mixing users
+            const mergedExpensesMap = new Map<string, Expense>();
+            cached.expenses.forEach((e) => mergedExpensesMap.set(e.id, { ...e, userId: activeUserId }));
+            remoteData.expenses.forEach((e) => mergedExpensesMap.set(e.id, { ...e, userId: activeUserId }));
+            const mergedExpenses = Array.from(mergedExpensesMap.values());
+
+            const mergedGroupsMap = new Map<string, InstallmentGroup>();
+            cached.installmentGroups.forEach((g) => mergedGroupsMap.set(g.id, { ...g, userId: activeUserId }));
+            remoteData.installmentGroups.forEach((g) => mergedGroupsMap.set(g.id, { ...g, userId: activeUserId }));
+            const mergedGroups = Array.from(mergedGroupsMap.values());
+
+            const mergedRecMap = new Map<string, RecurringTemplate>();
+            cached.recurringTemplates.forEach((r) => mergedRecMap.set(r.id, { ...r, userId: activeUserId }));
+            remoteData.recurringTemplates.forEach((r) => mergedRecMap.set(r.id, { ...r, userId: activeUserId }));
+            const mergedRec = Array.from(mergedRecMap.values());
+
+            const activeSettings =
+              remoteData.settings && remoteData.settings.monthlyIncome > 0
+                ? { ...remoteData.settings, userId: activeUserId }
+                : { ...cached.settings, userId: activeUserId };
+
+            setExpenses(mergedExpenses);
+            saveExpenses(mergedExpenses, activeUserId);
+            setInstallmentGroups(mergedGroups);
+            saveInstallments(mergedGroups, activeUserId);
+            setRecurringTemplates(mergedRec);
+            saveRecurring(mergedRec, activeUserId);
+            setSettings(activeSettings);
+            saveSettings(activeSettings, activeUserId);
+
+            // Upload any local data that wasn't on the cloud yet for this user
+            if (
+              mergedExpenses.length > remoteData.expenses.length ||
+              mergedGroups.length > remoteData.installmentGroups.length ||
+              mergedRec.length > remoteData.recurringTemplates.length
+            ) {
+              await syncAllDataToFirestore(activeUserId, {
+                expenses: mergedExpenses,
+                installmentGroups: mergedGroups,
+                recurringTemplates: mergedRec,
+                settings: activeSettings,
+              });
+            }
+
+            // Realtime listener strictly scoped to activeUserId
+            unsubscribeFirestore = subscribeToUserData(activeUserId, {
+              onExpenses: (firestoreExpenses) => {
+                setExpenses(firestoreExpenses);
+                saveExpenses(firestoreExpenses, activeUserId);
+              },
+              onInstallments: (firestoreGroups) => {
+                setInstallmentGroups(firestoreGroups);
+                saveInstallments(firestoreGroups, activeUserId);
+              },
+              onRecurring: (firestoreTemplates) => {
+                setRecurringTemplates(firestoreTemplates);
+                saveRecurring(firestoreTemplates, activeUserId);
+              },
+              onSettings: (firestoreSettings) => {
+                if (firestoreSettings.monthlyIncome > 0) {
+                  setSettings(firestoreSettings);
+                  saveSettings(firestoreSettings, activeUserId);
+                }
+              },
+            });
+          } catch (err) {
+            console.error(`Firestore listener setup error for user ${activeUserId}:`, err);
+          }
         }
       })
       .catch((err) => {
         console.error('Firebase connection error:', err);
       });
 
-    const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
-      setCurrentUser(user);
-      setIsFirebaseConnected(!!user);
-
-      if (user) {
-        try {
-          await syncUserProfile(user);
-
-          // Fetch cloud data and sync with local
-          const remoteData = await fetchAllFirestoreData(user.uid);
-          const cached = loadStoredData();
-
-          // Safely merge local and remote without losing any bills
-          const mergedExpensesMap = new Map<string, Expense>();
-          cached.expenses.forEach((e) => mergedExpensesMap.set(e.id, e));
-          remoteData.expenses.forEach((e) => mergedExpensesMap.set(e.id, e));
-          const mergedExpenses = Array.from(mergedExpensesMap.values());
-
-          const mergedGroupsMap = new Map<string, InstallmentGroup>();
-          cached.installmentGroups.forEach((g) => mergedGroupsMap.set(g.id, g));
-          remoteData.installmentGroups.forEach((g) => mergedGroupsMap.set(g.id, g));
-          const mergedGroups = Array.from(mergedGroupsMap.values());
-
-          const mergedRecMap = new Map<string, RecurringTemplate>();
-          cached.recurringTemplates.forEach((r) => mergedRecMap.set(r.id, r));
-          remoteData.recurringTemplates.forEach((r) => mergedRecMap.set(r.id, r));
-          const mergedRec = Array.from(mergedRecMap.values());
-
-          const activeSettings =
-            remoteData.settings && remoteData.settings.monthlyIncome > 0
-              ? remoteData.settings
-              : cached.settings;
-
-          setExpenses(mergedExpenses);
-          saveExpenses(mergedExpenses);
-          setInstallmentGroups(mergedGroups);
-          saveInstallments(mergedGroups);
-          setRecurringTemplates(mergedRec);
-          saveRecurring(mergedRec);
-          setSettings(activeSettings);
-          saveSettings(activeSettings);
-
-          // Upload any local data that wasn't on the cloud yet
-          if (mergedExpenses.length > remoteData.expenses.length || mergedGroups.length > remoteData.installmentGroups.length) {
-            await syncAllDataToFirestore(user.uid, {
-              expenses: mergedExpenses,
-              installmentGroups: mergedGroups,
-              recurringTemplates: mergedRec,
-              settings: activeSettings,
-            });
-          }
-
-          // Realtime listener
-          unsubscribeFirestore = subscribeToUserData(user.uid, {
-            onExpenses: (firestoreExpenses) => {
-              setExpenses(firestoreExpenses);
-              saveExpenses(firestoreExpenses);
-            },
-            onInstallments: (firestoreGroups) => {
-              setInstallmentGroups(firestoreGroups);
-              saveInstallments(firestoreGroups);
-            },
-            onRecurring: (firestoreTemplates) => {
-              setRecurringTemplates(firestoreTemplates);
-              saveRecurring(firestoreTemplates);
-            },
-            onSettings: (firestoreSettings) => {
-              if (firestoreSettings.monthlyIncome > 0) {
-                setSettings(firestoreSettings);
-                saveSettings(firestoreSettings);
-              }
-            },
-          });
-        } catch (err) {
-          console.error('Firestore listener setup error:', err);
-        }
-      }
-    });
-
     return () => {
-      unsubscribeAuth();
       if (unsubscribeFirestore) {
         unsubscribeFirestore();
       }
     };
-  }, []);
+  }, [isUnlocked, activeUserId]);
 
   // Force sync / save all data directly to Firebase
   const handleForceSyncFirebase = async () => {
-    let user = currentUser;
-    if (!user) {
-      user = await ensureAppAuthenticated();
-      if (user) setCurrentUser(user);
-    }
-    if (!user) {
-      toast.error('Não foi possível conectar ao Firebase no momento.');
-      return;
-    }
     try {
-      await syncAllDataToFirestore(user.uid, {
+      await syncAllDataToFirestore(activeUserId, {
         expenses,
         installmentGroups,
         recurringTemplates,
@@ -382,14 +377,13 @@ export default function App() {
     const { newExpenses, allExpenses } = ensureRecurringForMonth(
       newMonthKey,
       expenses,
-      recurringTemplates
+      recurringTemplates,
+      activeUserId
     );
     if (newExpenses.length > 0) {
       setExpenses(allExpenses);
-      saveExpenses(allExpenses);
-      if (currentUser) {
-        batchUpdateExpensesInFirestore(currentUser.uid, newExpenses);
-      }
+      saveExpenses(allExpenses, activeUserId);
+      batchUpdateExpensesInFirestore(activeUserId, newExpenses);
       toast.success(`${newExpenses.length} contas fixas geradas para ${newMonthKey}!`, {
         icon: '🔄',
       });
@@ -405,14 +399,13 @@ export default function App() {
     const { newExpenses, allExpenses } = ensureRecurringForMonth(
       currentMonthKey,
       expenses,
-      recurringTemplates
+      recurringTemplates,
+      activeUserId
     );
     if (newExpenses.length > 0) {
       setExpenses(allExpenses);
-      saveExpenses(allExpenses);
-      if (currentUser) {
-        batchUpdateExpensesInFirestore(currentUser.uid, newExpenses);
-      }
+      saveExpenses(allExpenses, activeUserId);
+      batchUpdateExpensesInFirestore(activeUserId, newExpenses);
       toast.success(`${newExpenses.length} contas fixas inseridas neste mês!`);
     } else {
       toast('Todas as contas fixas já estão inseridas neste mês.', { icon: 'ℹ️' });
@@ -431,6 +424,7 @@ export default function App() {
         toggledToPaid = nextStatus === 'paid';
         targetUpdatedExp = {
           ...exp,
+          userId: activeUserId,
           status: nextStatus as 'paid' | 'pending',
           paidAt: nextStatus === 'paid' ? todayStr : null,
           updatedAt: new Date().toISOString(),
@@ -441,7 +435,7 @@ export default function App() {
     });
 
     setExpenses(updatedExpenses);
-    saveExpenses(updatedExpenses);
+    saveExpenses(updatedExpenses, activeUserId);
 
     let affectedGroups: InstallmentGroup[] = [];
 
@@ -458,6 +452,7 @@ export default function App() {
         if (g.id === gId) {
           const updatedG: InstallmentGroup = {
             ...g,
+            userId: activeUserId,
             paidInstallments: paidCount,
             status: (paidCount >= g.totalInstallments ? 'completed' : 'active') as 'completed' | 'active',
           };
@@ -467,13 +462,13 @@ export default function App() {
         return g;
       });
       setInstallmentGroups(updatedGroups);
-      saveInstallments(updatedGroups);
+      saveInstallments(updatedGroups, activeUserId);
     }
 
-    if (currentUser && targetUpdatedExp) {
-      saveExpenseToFirestore(currentUser.uid, targetUpdatedExp);
+    if (targetUpdatedExp) {
+      saveExpenseToFirestore(activeUserId, targetUpdatedExp);
       if (affectedGroups.length > 0) {
-        batchUpdateExpensesInFirestore(currentUser.uid, [], affectedGroups);
+        batchUpdateExpensesInFirestore(activeUserId, [], affectedGroups);
       }
     }
 
@@ -502,6 +497,7 @@ export default function App() {
       if (idSet.has(exp.id) && exp.status === 'pending') {
         const updated = {
           ...exp,
+          userId: activeUserId,
           status: 'paid' as const,
           paidAt: todayStr,
           updatedAt: new Date().toISOString(),
@@ -513,7 +509,7 @@ export default function App() {
     });
 
     setExpenses(updatedExpenses);
-    saveExpenses(updatedExpenses);
+    saveExpenses(updatedExpenses, activeUserId);
 
     // Recalculate affected installment groups
     const affectedGroupIds = new Set<string>();
@@ -533,6 +529,7 @@ export default function App() {
           const paidCount = gExpenses.filter((e) => e.status === 'paid').length;
           const uGroup: InstallmentGroup = {
             ...g,
+            userId: activeUserId,
             paidInstallments: paidCount,
             status: (paidCount >= g.totalInstallments ? 'completed' : 'active') as 'completed' | 'active',
           };
@@ -542,14 +539,11 @@ export default function App() {
         return g;
       });
       setInstallmentGroups(updatedGroups);
-      saveInstallments(updatedGroups);
-    }
-
-    if (currentUser && changedExpenses.length > 0) {
-      batchUpdateExpensesInFirestore(currentUser.uid, changedExpenses, updatedGroupsList);
+      saveInstallments(updatedGroups, activeUserId);
     }
 
     if (changedExpenses.length > 0) {
+      batchUpdateExpensesInFirestore(activeUserId, changedExpenses, updatedGroupsList);
       const totalAmount = changedExpenses.reduce((sum, item) => sum + item.amount, 0);
       notifyBillPaid({
         description: `${changedExpenses.length} contas selecionadas`,
@@ -565,16 +559,15 @@ export default function App() {
     const newExp: Expense = {
       ...expenseData,
       id: `exp-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      userId: activeUserId,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
     const updated = [newExp, ...expenses];
     setExpenses(updated);
-    saveExpenses(updated);
+    saveExpenses(updated, activeUserId);
 
-    if (currentUser) {
-      saveExpenseToFirestore(currentUser.uid, newExp);
-    }
+    saveExpenseToFirestore(activeUserId, newExp);
 
     notifyBillAdded({
       description: newExp.description,
@@ -603,7 +596,7 @@ export default function App() {
     icon?: string;
     iconBg?: string;
   }) => {
-    const { group, expenses: newInstallmentExpenses } = createInstallmentPurchase(params);
+    const { group, expenses: newInstallmentExpenses } = createInstallmentPurchase(params, activeUserId);
 
     const updatedGroups = [group, ...installmentGroups];
     const updatedExpenses = [...newInstallmentExpenses, ...expenses];
@@ -611,12 +604,10 @@ export default function App() {
     setInstallmentGroups(updatedGroups);
     setExpenses(updatedExpenses);
 
-    saveInstallments(updatedGroups);
-    saveExpenses(updatedExpenses);
+    saveInstallments(updatedGroups, activeUserId);
+    saveExpenses(updatedExpenses, activeUserId);
 
-    if (currentUser) {
-      saveInstallmentGroupToFirestore(currentUser.uid, group, newInstallmentExpenses);
-    }
+    saveInstallmentGroupToFirestore(activeUserId, group, newInstallmentExpenses);
 
     notifyBillAdded({
       description: params.title,
@@ -647,6 +638,7 @@ export default function App() {
   }) => {
     const newTemplate: RecurringTemplate = {
       id: `rec-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      userId: activeUserId,
       title: params.title,
       amount: params.amount,
       dueDay: params.dueDay,
@@ -661,22 +653,21 @@ export default function App() {
 
     const updatedTemplates = [newTemplate, ...recurringTemplates];
     setRecurringTemplates(updatedTemplates);
-    saveRecurring(updatedTemplates);
+    saveRecurring(updatedTemplates, activeUserId);
 
-    if (currentUser) {
-      saveRecurringTemplateToFirestore(currentUser.uid, newTemplate);
-    }
+    saveRecurringTemplateToFirestore(activeUserId, newTemplate);
 
     const { newExpenses, allExpenses } = ensureRecurringForMonth(
       currentMonthKey,
       expenses,
-      updatedTemplates
+      updatedTemplates,
+      activeUserId
     );
     setExpenses(allExpenses);
-    saveExpenses(allExpenses);
+    saveExpenses(allExpenses, activeUserId);
 
-    if (currentUser && newExpenses.length > 0) {
-      batchUpdateExpensesInFirestore(currentUser.uid, newExpenses);
+    if (newExpenses.length > 0) {
+      batchUpdateExpensesInFirestore(activeUserId, newExpenses);
     }
 
     notifyBillAdded({
@@ -692,14 +683,12 @@ export default function App() {
 
   // 6. Update Existing Expense
   const handleUpdateExpense = (updatedExpense: Expense) => {
-    const updated = expenses.map((e) => (e.id === updatedExpense.id ? updatedExpense : e));
+    const scopedExp: Expense = { ...updatedExpense, userId: activeUserId };
+    const updated = expenses.map((e) => (e.id === scopedExp.id ? scopedExp : e));
     setExpenses(updated);
-    saveExpenses(updated);
+    saveExpenses(updated, activeUserId);
 
-    if (currentUser) {
-      saveExpenseToFirestore(currentUser.uid, updatedExpense);
-    }
-
+    saveExpenseToFirestore(activeUserId, scopedExp);
     toast.success('Despesa atualizada!');
   };
 
@@ -708,7 +697,7 @@ export default function App() {
     const target = expenses.find((e) => e.id === id);
     const updated = expenses.filter((e) => e.id !== id);
     setExpenses(updated);
-    saveExpenses(updated);
+    saveExpenses(updated, activeUserId);
 
     let updatedGroup: InstallmentGroup | undefined;
     if (target?.type === 'installment' && target.installmentDetails?.installmentId) {
@@ -719,21 +708,19 @@ export default function App() {
       const paidCount = gExpenses.filter((e) => e.status === 'paid').length;
       const updatedGroups = installmentGroups.map((g) => {
         if (g.id === gId) {
-          const ug = { ...g, paidInstallments: paidCount };
+          const ug = { ...g, userId: activeUserId, paidInstallments: paidCount };
           updatedGroup = ug;
           return ug;
         }
         return g;
       });
       setInstallmentGroups(updatedGroups);
-      saveInstallments(updatedGroups);
+      saveInstallments(updatedGroups, activeUserId);
     }
 
-    if (currentUser) {
-      deleteExpenseFromFirestore(currentUser.uid, id);
-      if (updatedGroup) {
-        batchUpdateExpensesInFirestore(currentUser.uid, [], [updatedGroup]);
-      }
+    deleteExpenseFromFirestore(activeUserId, id);
+    if (updatedGroup) {
+      batchUpdateExpensesInFirestore(activeUserId, [], [updatedGroup]);
     }
 
     toast.success('Despesa excluída.');
@@ -758,6 +745,7 @@ export default function App() {
       if (e.id === nextToPay.id) {
         updatedNextToPay = {
           ...e,
+          userId: activeUserId,
           status: 'paid' as const,
           paidAt: todayStr,
           updatedAt: new Date().toISOString(),
@@ -777,6 +765,7 @@ export default function App() {
       if (g.id === groupId) {
         const ug: InstallmentGroup = {
           ...g,
+          userId: activeUserId,
           paidInstallments: paidCount,
           status: (paidCount >= g.totalInstallments ? 'completed' : 'active') as 'completed' | 'active',
         };
@@ -788,12 +777,12 @@ export default function App() {
 
     setExpenses(updatedExpenses);
     setInstallmentGroups(updatedGroups);
-    saveExpenses(updatedExpenses);
-    saveInstallments(updatedGroups);
+    saveExpenses(updatedExpenses, activeUserId);
+    saveInstallments(updatedGroups, activeUserId);
 
-    if (currentUser && updatedNextToPay) {
+    if (updatedNextToPay) {
       batchUpdateExpensesInFirestore(
-        currentUser.uid,
+        activeUserId,
         [updatedNextToPay],
         targetGroupUpdated ? [targetGroupUpdated] : []
       );
@@ -814,6 +803,7 @@ export default function App() {
       if (e.type === 'installment' && e.installmentDetails?.installmentId === groupId && e.status === 'pending') {
         const updated = {
           ...e,
+          userId: activeUserId,
           status: 'paid' as const,
           paidAt: todayStr,
           updatedAt: new Date().toISOString(),
@@ -834,6 +824,7 @@ export default function App() {
       if (g.id === groupId) {
         const ug: InstallmentGroup = {
           ...g,
+          userId: activeUserId,
           paidInstallments: paidCount,
           status: 'completed' as const,
         };
@@ -845,12 +836,12 @@ export default function App() {
 
     setExpenses(updatedExpenses);
     setInstallmentGroups(updatedGroups);
-    saveExpenses(updatedExpenses);
-    saveInstallments(updatedGroups);
+    saveExpenses(updatedExpenses, activeUserId);
+    saveInstallments(updatedGroups, activeUserId);
 
-    if (currentUser && changedExpenses.length > 0) {
+    if (changedExpenses.length > 0) {
       batchUpdateExpensesInFirestore(
-        currentUser.uid,
+        activeUserId,
         changedExpenses,
         targetGroupUpdated ? [targetGroupUpdated] : []
       );
@@ -873,12 +864,10 @@ export default function App() {
 
     setExpenses(updatedExpenses);
     setInstallmentGroups(updatedGroups);
-    saveExpenses(updatedExpenses);
-    saveInstallments(updatedGroups);
+    saveExpenses(updatedExpenses, activeUserId);
+    saveInstallments(updatedGroups, activeUserId);
 
-    if (currentUser) {
-      deleteInstallmentGroupFromFirestore(currentUser.uid, groupId, associatedIds);
-    }
+    deleteInstallmentGroupFromFirestore(activeUserId, groupId, associatedIds);
 
     toast.success('Parcelamento e todas as parcelas foram removidos.');
   };
@@ -888,17 +877,17 @@ export default function App() {
     let updatedTemplate: RecurringTemplate | undefined;
     const updated = recurringTemplates.map((t) => {
       if (t.id === id) {
-        const ut = { ...t, active: !t.active };
+        const ut = { ...t, userId: activeUserId, active: !t.active };
         updatedTemplate = ut;
         return ut;
       }
       return t;
     });
     setRecurringTemplates(updated);
-    saveRecurring(updated);
+    saveRecurring(updated, activeUserId);
 
-    if (currentUser && updatedTemplate) {
-      saveRecurringTemplateToFirestore(currentUser.uid, updatedTemplate);
+    if (updatedTemplate) {
+      saveRecurringTemplateToFirestore(activeUserId, updatedTemplate);
     }
 
     toast.success('Status da recorrência atualizado.');
@@ -907,35 +896,30 @@ export default function App() {
   const handleDeleteRecurringTemplate = (id: string) => {
     const updated = recurringTemplates.filter((t) => t.id !== id);
     setRecurringTemplates(updated);
-    saveRecurring(updated);
+    saveRecurring(updated, activeUserId);
 
-    if (currentUser) {
-      deleteRecurringTemplateFromFirestore(currentUser.uid, id);
-    }
+    deleteRecurringTemplateFromFirestore(activeUserId, id);
 
     toast.success('Conta fixa removida.');
   };
 
   // 12. Income and Settings Update
   const handleUpdateIncome = (newIncome: number) => {
-    const updated = { ...settings, monthlyIncome: newIncome };
+    const updated = { ...settings, userId: activeUserId, monthlyIncome: newIncome };
     setSettings(updated);
-    saveSettings(updated);
+    saveSettings(updated, activeUserId);
 
-    if (currentUser) {
-      saveSettingsToFirestore(currentUser.uid, updated);
-    }
+    saveSettingsToFirestore(activeUserId, updated);
 
     toast.success(`Renda atualizada para ${formatBRL(newIncome)}`);
   };
 
   const handleSaveSettings = (newSettings: UserFinancialSettings) => {
-    setSettings(newSettings);
-    saveSettings(newSettings);
+    const scopedSettings = { ...newSettings, userId: activeUserId };
+    setSettings(scopedSettings);
+    saveSettings(scopedSettings, activeUserId);
 
-    if (currentUser) {
-      saveSettingsToFirestore(currentUser.uid, newSettings);
-    }
+    saveSettingsToFirestore(activeUserId, scopedSettings);
 
     toast.success('Preferências salvas com sucesso!');
   };
@@ -947,29 +931,30 @@ export default function App() {
   };
 
   const handleExportBackup = () => {
-    exportFullBackupJSON({
-      expenses,
-      installmentGroups,
-      recurringTemplates,
-      settings,
-    });
+    exportFullBackupJSON(
+      {
+        expenses,
+        installmentGroups,
+        recurringTemplates,
+        settings,
+      },
+      activeUserId
+    );
     toast.success('Backup JSON completo baixado com sucesso!');
   };
 
   const handleImportBackup = (content: string) => {
-    const result = importBackupJSON(content);
+    const result = importBackupJSON(content, activeUserId);
     if (result.success && result.data) {
       setExpenses(result.data.expenses);
       setInstallmentGroups(result.data.installmentGroups);
       setRecurringTemplates(result.data.recurringTemplates);
       setSettings(result.data.settings);
 
-      if (currentUser) {
-        batchUpdateExpensesInFirestore(currentUser.uid, result.data.expenses, result.data.installmentGroups);
-        saveSettingsToFirestore(currentUser.uid, result.data.settings);
-        for (const t of result.data.recurringTemplates) {
-          saveRecurringTemplateToFirestore(currentUser.uid, t);
-        }
+      batchUpdateExpensesInFirestore(activeUserId, result.data.expenses, result.data.installmentGroups);
+      saveSettingsToFirestore(activeUserId, result.data.settings);
+      for (const t of result.data.recurringTemplates) {
+        saveRecurringTemplateToFirestore(activeUserId, t);
       }
 
       toast.success(result.message);
@@ -979,61 +964,28 @@ export default function App() {
   };
 
   const handleClearAll = async () => {
-    clearAllLocalData();
-    resetPinSecurity();
+    clearUserData(activeUserId);
+    setExpenses([]);
+    setInstallmentGroups([]);
+    setRecurringTemplates([]);
+    setSettings({ ...DEFAULT_SETTINGS, userId: activeUserId });
+
+    await clearAllUserDataFromFirestore(activeUserId);
+
+    toast.success('Todos os dados da sua conta foram zerados com sucesso.');
+  };
+
+  // Lock the app screen with 6-digit PIN and completely wipe memory state
+  const handleLockApp = () => {
+    setSessionUnlocked(false);
+    saveSession({ isUnlocked: false, isAdmin: false, user: undefined });
+    setIsUnlocked(false);
+    setCurrentAuthUser(null);
     setExpenses([]);
     setInstallmentGroups([]);
     setRecurringTemplates([]);
     setSettings(DEFAULT_SETTINGS);
-
-    if (currentUser) {
-      await clearAllUserDataFromFirestore(currentUser.uid);
-    }
-
-    toast.success('Todos os dados foram zerados com sucesso.');
-  };
-
-  // Handle Interactive Sync with Progress Modal
-  const handlePerformSync = useCallback(async () => {
-    try {
-      if (currentUser) {
-        const remoteData = await fetchAllFirestoreData(currentUser.uid);
-        setExpenses(remoteData.expenses);
-        saveExpenses(remoteData.expenses);
-        setInstallmentGroups(remoteData.installmentGroups);
-        saveInstallments(remoteData.installmentGroups);
-        setRecurringTemplates(remoteData.recurringTemplates);
-        saveRecurring(remoteData.recurringTemplates);
-        if (remoteData.settings && remoteData.settings.monthlyIncome > 0) {
-          setSettings(remoteData.settings);
-          saveSettings(remoteData.settings);
-        }
-      } else {
-        const cached = loadStoredData();
-        setExpenses(cached.expenses);
-        setInstallmentGroups(cached.installmentGroups);
-        setRecurringTemplates(cached.recurringTemplates);
-        setSettings(cached.settings);
-      }
-      return {
-        success: true,
-        message: 'Tudo 100% atualizado e sincronizado com o Firebase!',
-      };
-    } catch {
-      return {
-        success: false,
-        message: 'Falha ao buscar dados na nuvem. Verifique sua conexão.',
-      };
-    }
-  }, [currentUser]);
-
-  // Lock the app screen with 6-digit PIN
-  const handleLockApp = () => {
-    setSessionUnlocked(false);
-    saveSession({ isUnlocked: false, isAdmin: false });
-    setIsUnlocked(false);
-    setCurrentAuthUser(null);
-    toast('Aplicativo bloqueado.', { icon: '🔒' });
+    toast('Sessão encerrada com segurança.', { icon: '🔒' });
   };
 
   // Pending approval requests counter for admin notifications
@@ -1080,13 +1032,18 @@ export default function App() {
         <NotificationPermissionPrompt />
         <PinLockScreen
           onUnlocked={(adminMode = true, user) => {
+            const isAdm = !!adminMode;
+            const authUser = user || (isAdm ? { id: 'admin', name: 'Lucas Alencar', whatsapp: '' } : null);
+            setIsAdmin(isAdm);
+            setCurrentAuthUser(authUser);
             setIsUnlocked(true);
-            setIsAdmin(adminMode);
-            if (user) {
-              setCurrentAuthUser(user);
-            } else if (adminMode) {
-              setCurrentAuthUser({ id: 'admin', name: 'Lucas Alencar', whatsapp: '' });
-            }
+
+            const newUserId = authUser?.id || (isAdm ? 'admin' : 'user');
+            const cached = loadStoredData(newUserId);
+            setExpenses(cached.expenses);
+            setInstallmentGroups(cached.installmentGroups);
+            setRecurringTemplates(cached.recurringTemplates);
+            setSettings(cached.settings);
           }}
           onResetAllData={handleClearAll}
         />

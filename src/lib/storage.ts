@@ -13,8 +13,25 @@ export const DEFAULT_SETTINGS: UserFinancialSettings = {
   showMotivationalBanner: true,
 };
 
-// Clean and validate stored data from primary cache
-export function loadStoredData(): {
+// Generate strictly isolated storage keys per user
+export function getUserExpensesKey(userId: string = 'admin'): string {
+  return `contas_em_dia_user_${userId}_expenses_v4`;
+}
+
+export function getUserInstallmentsKey(userId: string = 'admin'): string {
+  return `contas_em_dia_user_${userId}_installments_v4`;
+}
+
+export function getUserRecurringKey(userId: string = 'admin'): string {
+  return `contas_em_dia_user_${userId}_recurring_v4`;
+}
+
+export function getUserSettingsKey(userId: string = 'admin'): string {
+  return `contas_em_dia_user_${userId}_settings_v4`;
+}
+
+// Clean and validate stored data from primary cache for a specific user
+export function loadStoredData(userId: string = 'admin'): {
   expenses: Expense[];
   installmentGroups: InstallmentGroup[];
   recurringTemplates: RecurringTemplate[];
@@ -26,16 +43,29 @@ export function loadStoredData(): {
     let recurringTemplates: RecurringTemplate[] = [];
     let settings: UserFinancialSettings = { ...DEFAULT_SETTINGS };
 
-    // Load expenses
-    const rawExpenses = localStorage.getItem(EXPENSES_KEY);
+    const expKey = getUserExpensesKey(userId);
+    const instKey = getUserInstallmentsKey(userId);
+    const recKey = getUserRecurringKey(userId);
+    const setKey = getUserSettingsKey(userId);
+
+    // 1. Load expenses
+    let rawExpenses = localStorage.getItem(expKey);
+    // Legacy migration for admin only
+    if (!rawExpenses && userId === 'admin') {
+      rawExpenses = localStorage.getItem(EXPENSES_KEY);
+    }
+
     if (rawExpenses) {
       try {
         const parsed = JSON.parse(rawExpenses);
         if (Array.isArray(parsed)) {
           expenses = parsed.map((item) => ({
             ...item,
+            userId: userId,
             amount: typeof item.amount === 'number' ? item.amount : parseFloat(item.amount) || 0,
-            monthKey: item.dueDate ? item.dueDate.substring(0, 7) : item.monthKey || new Date().toISOString().substring(0, 7),
+            monthKey: item.dueDate
+              ? item.dueDate.substring(0, 7)
+              : item.monthKey || new Date().toISOString().substring(0, 7),
             status: item.status === 'paid' ? 'paid' : 'pending',
           }));
         }
@@ -44,38 +74,47 @@ export function loadStoredData(): {
       }
     }
 
-    // Load installments
-    const rawInstallments = localStorage.getItem(INSTALLMENTS_KEY);
+    // 2. Load installments
+    let rawInstallments = localStorage.getItem(instKey);
+    if (!rawInstallments && userId === 'admin') {
+      rawInstallments = localStorage.getItem(INSTALLMENTS_KEY);
+    }
     if (rawInstallments) {
       try {
         const parsed = JSON.parse(rawInstallments);
         if (Array.isArray(parsed)) {
-          installmentGroups = parsed;
+          installmentGroups = parsed.map((g) => ({ ...g, userId }));
         }
       } catch {
         // ignore
       }
     }
 
-    // Load recurring templates
-    const rawRecurring = localStorage.getItem(RECURRING_KEY);
+    // 3. Load recurring templates
+    let rawRecurring = localStorage.getItem(recKey);
+    if (!rawRecurring && userId === 'admin') {
+      rawRecurring = localStorage.getItem(RECURRING_KEY);
+    }
     if (rawRecurring) {
       try {
         const parsed = JSON.parse(rawRecurring);
         if (Array.isArray(parsed)) {
-          recurringTemplates = parsed;
+          recurringTemplates = parsed.map((t) => ({ ...t, userId }));
         }
       } catch {
         // ignore
       }
     }
 
-    // Load settings
-    const rawSettings = localStorage.getItem(SETTINGS_KEY);
+    // 4. Load settings
+    let rawSettings = localStorage.getItem(setKey);
+    if (!rawSettings && userId === 'admin') {
+      rawSettings = localStorage.getItem(SETTINGS_KEY);
+    }
     if (rawSettings) {
       try {
         const parsed = JSON.parse(rawSettings);
-        settings = { ...DEFAULT_SETTINGS, ...parsed };
+        settings = { ...DEFAULT_SETTINGS, ...parsed, userId };
       } catch {
         // ignore
       }
@@ -88,45 +127,48 @@ export function loadStoredData(): {
       settings,
     };
   } catch (err) {
-    console.error('Error loading stored data:', err);
+    console.error(`Error loading stored data for user ${userId}:`, err);
     return {
       expenses: [],
       installmentGroups: [],
       recurringTemplates: [],
-      settings: DEFAULT_SETTINGS,
+      settings: { ...DEFAULT_SETTINGS, userId },
     };
   }
 }
 
-export function saveExpenses(expenses: Expense[]) {
+export function saveExpenses(expenses: Expense[], userId: string = 'admin') {
   try {
-    localStorage.setItem(EXPENSES_KEY, JSON.stringify(expenses));
+    const scoped = expenses.map((e) => ({ ...e, userId }));
+    localStorage.setItem(getUserExpensesKey(userId), JSON.stringify(scoped));
   } catch (e) {
-    console.error('Failed to save expenses to localStorage', e);
+    console.error(`Failed to save expenses for user ${userId} to localStorage`, e);
   }
 }
 
-export function saveInstallments(groups: InstallmentGroup[]) {
+export function saveInstallments(groups: InstallmentGroup[], userId: string = 'admin') {
   try {
-    localStorage.setItem(INSTALLMENTS_KEY, JSON.stringify(groups));
+    const scoped = groups.map((g) => ({ ...g, userId }));
+    localStorage.setItem(getUserInstallmentsKey(userId), JSON.stringify(scoped));
   } catch (e) {
-    console.error('Failed to save installments to localStorage', e);
+    console.error(`Failed to save installments for user ${userId} to localStorage`, e);
   }
 }
 
-export function saveRecurring(templates: RecurringTemplate[]) {
+export function saveRecurring(templates: RecurringTemplate[], userId: string = 'admin') {
   try {
-    localStorage.setItem(RECURRING_KEY, JSON.stringify(templates));
+    const scoped = templates.map((t) => ({ ...t, userId }));
+    localStorage.setItem(getUserRecurringKey(userId), JSON.stringify(scoped));
   } catch (e) {
-    console.error('Failed to save recurring templates to localStorage', e);
+    console.error(`Failed to save recurring templates for user ${userId} to localStorage`, e);
   }
 }
 
-export function saveSettings(settings: UserFinancialSettings) {
+export function saveSettings(settings: UserFinancialSettings, userId: string = 'admin') {
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    localStorage.setItem(getUserSettingsKey(userId), JSON.stringify({ ...settings, userId }));
   } catch (e) {
-    console.error('Failed to save settings to localStorage', e);
+    console.error(`Failed to save settings for user ${userId} to localStorage`, e);
   }
 }
 
@@ -142,7 +184,7 @@ export function addMonthsToDate(dateStr: string, monthsToAdd: number): string {
   const day = parseInt(dayStr, 10);
 
   // Target year and month
-  const totalMonths = (month - 1) + monthsToAdd;
+  const totalMonths = month - 1 + monthsToAdd;
   const targetYear = year + Math.floor(totalMonths / 12);
   const targetMonth = (totalMonths % 12) + 1; // 1-12
 
@@ -160,19 +202,22 @@ export function getMonthKeyFromDate(dateStr: string): string {
 }
 
 // Helper to create installment purchase with guaranteed distribution across months
-export function createInstallmentPurchase(params: {
-  title: string;
-  category: Expense['category'];
-  paymentMethod: Expense['paymentMethod'];
-  totalAmount: number;
-  installmentAmount: number;
-  installmentsCount: number;
-  firstDueDate: string;
-  firstPaid: boolean;
-  notes?: string;
-  icon?: string;
-  iconBg?: string;
-}): { group: InstallmentGroup; expenses: Expense[] } {
+export function createInstallmentPurchase(
+  params: {
+    title: string;
+    category: Expense['category'];
+    paymentMethod: Expense['paymentMethod'];
+    totalAmount: number;
+    installmentAmount: number;
+    installmentsCount: number;
+    firstDueDate: string;
+    firstPaid: boolean;
+    notes?: string;
+    icon?: string;
+    iconBg?: string;
+  },
+  userId: string = 'admin'
+): { group: InstallmentGroup; expenses: Expense[] } {
   const groupId = `inst-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
   const now = new Date().toISOString();
   const todayStr = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`;
@@ -181,6 +226,7 @@ export function createInstallmentPurchase(params: {
 
   const group: InstallmentGroup = {
     id: groupId,
+    userId,
     title: params.title,
     category: params.category,
     paymentMethod: params.paymentMethod,
@@ -200,15 +246,13 @@ export function createInstallmentPurchase(params: {
   const expenses: Expense[] = [];
 
   for (let i = 1; i <= params.installmentsCount; i++) {
-    // Parcela 1: firstDueDate (Month 1)
-    // Parcela 2: firstDueDate + 1 month (Month 2)
-    // Parcela 3: firstDueDate + 2 months (Month 3)
     const dueDate = addMonthsToDate(params.firstDueDate, i - 1);
     const monthKey = getMonthKeyFromDate(dueDate);
     const isFirstAndPaid = i === 1 && params.firstPaid;
 
     expenses.push({
       id: `exp-${groupId}-${i}`,
+      userId,
       description: `${params.title} (${i}/${params.installmentsCount})`,
       amount: params.installmentAmount,
       dueDate,
@@ -239,7 +283,8 @@ export function createInstallmentPurchase(params: {
 export function ensureRecurringForMonth(
   monthKey: string,
   existingExpenses: Expense[],
-  templates: RecurringTemplate[]
+  templates: RecurringTemplate[],
+  userId: string = 'admin'
 ): { newExpenses: Expense[]; allExpenses: Expense[] } {
   if (!templates || templates.length === 0) {
     return { newExpenses: [], allExpenses: existingExpenses };
@@ -268,6 +313,7 @@ export function ensureRecurringForMonth(
 
       newExpenses.push({
         id: `rec-exp-${template.id}-${monthKey}`,
+        userId,
         description: template.title,
         amount: template.amount,
         dueDate,
@@ -291,7 +337,7 @@ export function ensureRecurringForMonth(
 
   if (newExpenses.length > 0) {
     const combined = [...existingExpenses, ...newExpenses];
-    saveExpenses(combined);
+    saveExpenses(combined, userId);
     return { newExpenses, allExpenses: combined };
   }
 
@@ -301,9 +347,19 @@ export function ensureRecurringForMonth(
 // Export data to CSV
 export function exportMonthToCSV(monthKey: string, expenses: Expense[]) {
   const monthExpenses = expenses.filter((e) => e.monthKey === monthKey);
-  
-  const headers = ['Descrição', 'Valor (R$)', 'Vencimento', 'Categoria', 'Forma de Pagamento', 'Status', 'Data de Pagamento', 'Tipo', 'Observações'];
-  
+
+  const headers = [
+    'Descrição',
+    'Valor (R$)',
+    'Vencimento',
+    'Categoria',
+    'Forma de Pagamento',
+    'Status',
+    'Data de Pagamento',
+    'Tipo',
+    'Observações',
+  ];
+
   const rows = monthExpenses.map((exp) => [
     `"${(exp.description || '').replace(/"/g, '""')}"`,
     `"${exp.amount.toFixed(2).replace('.', ',')}"`,
@@ -312,11 +368,18 @@ export function exportMonthToCSV(monthKey: string, expenses: Expense[]) {
     `"${exp.paymentMethod}"`,
     `"${exp.status === 'paid' ? 'Pago' : 'Pendente'}"`,
     `"${exp.paidAt ? formatISODateToBR(exp.paidAt) : ''}"`,
-    `"${exp.type === 'installment' ? 'Parcelado' : exp.type === 'recurring' ? 'Fixa / Recorrente' : 'Conta Única'}"`,
+    `"${
+      exp.type === 'installment'
+        ? 'Parcelado'
+        : exp.type === 'recurring'
+        ? 'Fixa / Recorrente'
+        : 'Conta Única'
+    }"`,
     `"${(exp.notes || '').replace(/"/g, '""')}"`,
   ]);
 
-  const csvContent = '\uFEFF' + [headers.join(';'), ...rows.map((r) => r.join(';'))].join('\r\n');
+  const csvContent =
+    '\uFEFF' + [headers.join(';'), ...rows.map((r) => r.join(';'))].join('\r\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -328,30 +391,42 @@ export function exportMonthToCSV(monthKey: string, expenses: Expense[]) {
 }
 
 // Export complete backup to JSON
-export function exportFullBackupJSON(data: {
-  expenses: Expense[];
-  installmentGroups: InstallmentGroup[];
-  recurringTemplates: RecurringTemplate[];
-  settings: UserFinancialSettings;
-}) {
+export function exportFullBackupJSON(
+  data: {
+    expenses: Expense[];
+    installmentGroups: InstallmentGroup[];
+    recurringTemplates: RecurringTemplate[];
+    settings: UserFinancialSettings;
+  },
+  userId: string = 'admin'
+) {
   const exportPayload = {
     app: 'Contas em Dia',
-    version: '3.0.0',
+    version: '4.0.0',
+    userId,
     exportedAt: new Date().toISOString(),
     data,
   };
 
-  const jsonString = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(exportPayload, null, 2));
+  const jsonString =
+    'data:text/json;charset=utf-8,' +
+    encodeURIComponent(JSON.stringify(exportPayload, null, 2));
   const link = document.createElement('a');
   link.setAttribute('href', jsonString);
-  link.setAttribute('download', `contas_em_dia_backup_${new Date().toISOString().substring(0, 10)}.json`);
+  link.setAttribute(
+    'download',
+    `contas_em_dia_backup_${userId}_${new Date().toISOString().substring(0, 10)}.json`
+  );
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
 }
 
 // Import backup from JSON
-export function importBackupJSON(jsonContent: string): {
+export function importBackupJSON(
+  jsonContent: string,
+  userId: string = 'admin'
+): {
   success: boolean;
   message: string;
   data?: {
@@ -369,15 +444,21 @@ export function importBackupJSON(jsonContent: string): {
       return { success: false, message: 'Arquivo inválido: lista de despesas não encontrada.' };
     }
 
-    const expenses: Expense[] = data.expenses;
-    const installmentGroups: InstallmentGroup[] = Array.isArray(data.installmentGroups) ? data.installmentGroups : [];
-    const recurringTemplates: RecurringTemplate[] = Array.isArray(data.recurringTemplates) ? data.recurringTemplates : [];
-    const settings: UserFinancialSettings = data.settings ? { ...DEFAULT_SETTINGS, ...data.settings } : DEFAULT_SETTINGS;
+    const expenses: Expense[] = data.expenses.map((e: Expense) => ({ ...e, userId }));
+    const installmentGroups: InstallmentGroup[] = Array.isArray(data.installmentGroups)
+      ? data.installmentGroups.map((g: InstallmentGroup) => ({ ...g, userId }))
+      : [];
+    const recurringTemplates: RecurringTemplate[] = Array.isArray(data.recurringTemplates)
+      ? data.recurringTemplates.map((t: RecurringTemplate) => ({ ...t, userId }))
+      : [];
+    const settings: UserFinancialSettings = data.settings
+      ? { ...DEFAULT_SETTINGS, ...data.settings, userId }
+      : { ...DEFAULT_SETTINGS, userId };
 
-    saveExpenses(expenses);
-    saveInstallments(installmentGroups);
-    saveRecurring(recurringTemplates);
-    saveSettings(settings);
+    saveExpenses(expenses, userId);
+    saveInstallments(installmentGroups, userId);
+    saveRecurring(recurringTemplates, userId);
+    saveSettings(settings, userId);
 
     return {
       success: true,
@@ -385,41 +466,40 @@ export function importBackupJSON(jsonContent: string): {
       data: { expenses, installmentGroups, recurringTemplates, settings },
     };
   } catch (e) {
-    return { success: false, message: 'Falha ao processar arquivo JSON: ' + (e instanceof Error ? e.message : 'Erro desconhecido') };
+    return {
+      success: false,
+      message:
+        'Falha ao processar arquivo JSON: ' +
+        (e instanceof Error ? e.message : 'Erro desconhecido'),
+    };
   }
 }
 
-// Clear all data completely
-export function clearAllLocalData() {
+// Clear all data for a specific user completely
+export function clearUserData(userId: string) {
+  localStorage.removeItem(getUserExpensesKey(userId));
+  localStorage.removeItem(getUserInstallmentsKey(userId));
+  localStorage.removeItem(getUserRecurringKey(userId));
+  localStorage.removeItem(getUserSettingsKey(userId));
+
+  return {
+    expenses: [],
+    installmentGroups: [],
+    recurringTemplates: [],
+    settings: { ...DEFAULT_SETTINGS, userId },
+  };
+}
+
+// Clear all data completely across the app
+export function clearAllLocalData(userId?: string) {
+  if (userId) {
+    return clearUserData(userId);
+  }
+
   localStorage.removeItem(EXPENSES_KEY);
   localStorage.removeItem(INSTALLMENTS_KEY);
   localStorage.removeItem(RECURRING_KEY);
   localStorage.removeItem(SETTINGS_KEY);
-  
-  // Also clean old legacy test keys
-  const oldKeys = [
-    'contas_em_dia_expenses_v2',
-    'contas_em_dia_expenses_v1',
-    'contas_em_dia_expenses',
-    'expenses',
-    'contas_expenses',
-    'financial_expenses',
-    'contas_em_dia_data',
-    'contas_em_dia_installments_v2',
-    'contas_em_dia_installments_v1',
-    'contas_em_dia_installments',
-    'installmentGroups',
-    'installments',
-    'contas_em_dia_recurring_v2',
-    'contas_em_dia_recurring_v1',
-    'contas_em_dia_recurring',
-    'recurringTemplates',
-    'recurring',
-    'contas_em_dia_settings_v2',
-  ];
-  for (const k of oldKeys) {
-    localStorage.removeItem(k);
-  }
 
   return {
     expenses: [],
