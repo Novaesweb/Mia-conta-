@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Lock,
   Delete,
@@ -58,14 +58,6 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
     user: { id: string; name: string; whatsapp?: string; isAdmin: boolean };
     pendingUnlock: () => void;
   } | null>(null);
-
-  // Check device biometrics support on mount
-  useEffect(() => {
-    isBiometricsSupported().then((supported) => {
-      setIsBioSupported(supported);
-      setIsBioEnabled(isBiometricsEnabled());
-    });
-  }, []);
 
   // PWA Install State & Modal
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
@@ -234,7 +226,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
   );
 
   // Native Biometrics Unlock Trigger (Touch ID / Face ID / Android Biometrics)
-  const handleBiometricLogin = async () => {
+  const handleBiometricLogin = useCallback(async () => {
     if (isVerifying) return;
     setIsVerifying(true);
     setIsPinError(false);
@@ -267,7 +259,28 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
     } finally {
       setIsVerifying(false);
     }
-  };
+  }, [isVerifying, pin, handleVerifyEnteredPin]);
+
+  // Auto-prompt biometrics immediately when opening the app if previously configured
+  const hasAutoTriggeredBioRef = useRef(false);
+
+  useEffect(() => {
+    if (viewMode !== 'pin') return;
+
+    isBiometricsSupported().then((supported) => {
+      setIsBioSupported(supported);
+      const enabled = isBiometricsEnabled();
+      setIsBioEnabled(enabled);
+
+      if (enabled && !hasAutoTriggeredBioRef.current) {
+        hasAutoTriggeredBioRef.current = true;
+        const timer = setTimeout(() => {
+          handleBiometricLogin();
+        }, 350);
+        return () => clearTimeout(timer);
+      }
+    });
+  }, [viewMode, handleBiometricLogin]);
 
   // Handle PIN Number Input
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'backspace'];
