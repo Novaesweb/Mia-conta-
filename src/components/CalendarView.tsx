@@ -19,6 +19,7 @@ import {
   isDueToday,
   MONTH_NAMES_PT,
 } from '../lib/constants';
+import { getInstallmentProgressInfo } from '../lib/installmentProgress';
 
 interface CalendarViewProps {
   currentMonthKey: string; // YYYY-MM
@@ -307,22 +308,46 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       {e.icon || '🧾'}
                     </div>
 
-                    <div
-                      className="cursor-pointer"
-                      onClick={() => onEdit?.(e)}
-                      title="Toque para editar esta conta"
-                    >
-                      <span
-                        className={`text-sm font-bold block ${
-                          isPaid ? 'line-through text-slate-400' : 'text-slate-900 hover:text-[#6332ec]'
-                        }`}
-                      >
-                        {e.description}
-                      </span>
-                      <span className="text-xs text-slate-400">
-                        {e.category} • {e.paymentMethod}
-                      </span>
-                    </div>
+                    {(() => {
+                      const progress = getInstallmentProgressInfo(e, expenses);
+                      return (
+                        <div
+                          className="cursor-pointer"
+                          onClick={() => onEdit?.(e)}
+                          title="Toque para editar esta conta"
+                        >
+                          <span
+                            className={`text-sm font-bold block ${
+                              isPaid ? 'line-through text-slate-400' : 'text-slate-900 hover:text-[#6332ec]'
+                            }`}
+                          >
+                            {progress.cleanTitle}
+                          </span>
+
+                          {/* Indicator [Pagas]/[Restantes] below the name */}
+                          {progress.isInstallment && (
+                            <div className="flex items-center gap-1 mt-0.5 flex-wrap">
+                              <span className="inline-flex items-center px-1.5 py-0.2 rounded-md bg-purple-100 text-[#6332ec] text-[10px] font-black font-mono">
+                                {progress.progressText}
+                              </span>
+                              {progress.isFullyPaid ? (
+                                <span className="text-[9px] font-bold text-emerald-600 bg-emerald-50 px-1 py-0.2 rounded border border-emerald-200">
+                                  ✓ Paga
+                                </span>
+                              ) : (
+                                <span className="text-[9px] font-medium text-slate-400">
+                                  ({progress.paidCount}p / {progress.remainingCount}r)
+                                </span>
+                              )}
+                            </div>
+                          )}
+
+                          <span className="text-xs text-slate-400 block mt-0.5">
+                            {e.category} • {e.paymentMethod}
+                          </span>
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   <div className="flex items-center gap-2">

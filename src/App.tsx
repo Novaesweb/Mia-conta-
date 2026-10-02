@@ -1124,6 +1124,8 @@ export default function App() {
             {/* Card 1: ⚡ Captura automática / Contas do Mês com checkmark verde */}
             <FintechExpenseList
               expenses={monthExpenses}
+              allExpenses={expenses}
+              installmentGroups={installmentGroups}
               currentMonthKey={currentMonthKey}
               onToggleStatus={handleToggleStatus}
               onEdit={(exp) => {

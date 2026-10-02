@@ -18,6 +18,7 @@ import {
   requestBrowserNotificationPermission,
   getNotificationPermissionStatus,
 } from '../lib/notifications';
+import { getInstallmentProgressInfo } from '../lib/installmentProgress';
 import toast from 'react-hot-toast';
 
 interface DueRemindersModalProps {
@@ -110,40 +111,61 @@ export const DueRemindersModal: React.FC<DueRemindersModalProps> = ({
               </div>
 
               <div className="space-y-2">
-                {dueIn3Days.map((exp) => (
-                  <div
-                    key={exp.id}
-                    className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3 shadow-sm"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-white">{exp.description}</span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                          Em 3 dias
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-3 text-xs text-slate-300 mt-0.5">
-                        <span className="font-extrabold text-amber-300 text-sm">
-                          {formatBRL(exp.amount)}
-                        </span>
-                        <span>•</span>
-                        <span className="flex items-center gap-1 text-slate-400">
-                          <Calendar className="w-3 h-3" />
-                          Vence em {formatDisplayDate(exp.dueDate)}
-                        </span>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => onTogglePay(exp.id)}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-emerald-600/20 active:scale-95 transition-all shrink-0"
+                {dueIn3Days.map((exp) => {
+                  const progress = getInstallmentProgressInfo(exp, expenses);
+                  return (
+                    <div
+                      key={exp.id}
+                      className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3 shadow-sm"
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Pagar</span>
-                    </button>
-                  </div>
-                ))}
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-bold text-white">{progress.cleanTitle}</span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                            Em 3 dias
+                          </span>
+                        </div>
+
+                        {progress.isInstallment && (
+                          <div className="flex items-center gap-1.5 mt-0.5">
+                            <span className="inline-flex items-center px-1.5 py-0.2 rounded-md bg-purple-950 text-purple-300 border border-purple-800 text-[10px] font-black font-mono">
+                              {progress.progressText}
+                            </span>
+                            {progress.isFullyPaid ? (
+                              <span className="text-[9px] font-bold text-emerald-400 bg-emerald-950/60 px-1 py-0.2 rounded border border-emerald-800">
+                                ✓ Totalmente Paga
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-slate-400 font-medium">
+                                ({progress.paidCount}p / {progress.remainingCount}r)
+                              </span>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="flex items-center gap-3 text-xs text-slate-300 mt-0.5">
+                          <span className="font-extrabold text-amber-300 text-sm">
+                            {formatBRL(exp.amount)}
+                          </span>
+                          <span>•</span>
+                          <span className="flex items-center gap-1 text-slate-400">
+                            <Calendar className="w-3 h-3" />
+                            Vence em {formatDisplayDate(exp.dueDate)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => onTogglePay(exp.id)}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-emerald-600/20 active:scale-95 transition-all shrink-0"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Pagar</span>
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -162,6 +184,7 @@ export const DueRemindersModal: React.FC<DueRemindersModalProps> = ({
                 {dueTodayOrTomorrow.map((exp) => {
                   const days = getDaysUntilDueDate(exp.dueDate);
                   const label = days === 0 ? 'Vence HOJE!' : days === 1 ? 'Vence Amanhã!' : 'Em 2 dias';
+                  const progress = getInstallmentProgressInfo(exp, expenses);
 
                   return (
                     <div
@@ -169,8 +192,8 @@ export const DueRemindersModal: React.FC<DueRemindersModalProps> = ({
                       className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-3"
                     >
                       <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold text-white">{exp.description}</span>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-bold text-white">{progress.cleanTitle}</span>
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                               days === 0
@@ -181,6 +204,24 @@ export const DueRemindersModal: React.FC<DueRemindersModalProps> = ({
                             {label}
                           </span>
                         </div>
+
+                        {progress.isInstallment && (
+                          <div className="flex items-center gap-1.5 mt-0.5">
+                            <span className="inline-flex items-center px-1.5 py-0.2 rounded-md bg-purple-950 text-purple-300 border border-purple-800 text-[10px] font-black font-mono">
+                              {progress.progressText}
+                            </span>
+                            {progress.isFullyPaid ? (
+                              <span className="text-[9px] font-bold text-emerald-400 bg-emerald-950/60 px-1 py-0.2 rounded border border-emerald-800">
+                                ✓ Totalmente Paga
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-slate-400 font-medium">
+                                ({progress.paidCount}p / {progress.remainingCount}r)
+                              </span>
+                            )}
+                          </div>
+                        )}
+
                         <div className="flex items-center gap-3 text-xs text-slate-300 mt-0.5">
                           <span className="font-bold text-white">{formatBRL(exp.amount)}</span>
                           <span>•</span>
@@ -214,35 +255,56 @@ export const DueRemindersModal: React.FC<DueRemindersModalProps> = ({
               </div>
 
               <div className="space-y-2">
-                {overdue.map((exp) => (
-                  <div
-                    key={exp.id}
-                    className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-between gap-3"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-white">{exp.description}</span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/40">
-                          Vencida
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-3 text-xs text-slate-300 mt-0.5">
-                        <span className="font-bold text-rose-300">{formatBRL(exp.amount)}</span>
-                        <span>•</span>
-                        <span className="text-slate-400">Venceu em {formatDisplayDate(exp.dueDate)}</span>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => onTogglePay(exp.id)}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shrink-0"
+                {overdue.map((exp) => {
+                  const progress = getInstallmentProgressInfo(exp, expenses);
+                  return (
+                    <div
+                      key={exp.id}
+                      className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-between gap-3"
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Pagar</span>
-                    </button>
-                  </div>
-                ))}
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-bold text-white">{progress.cleanTitle}</span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/40">
+                            Vencida
+                          </span>
+                        </div>
+
+                        {progress.isInstallment && (
+                          <div className="flex items-center gap-1.5 mt-0.5">
+                            <span className="inline-flex items-center px-1.5 py-0.2 rounded-md bg-purple-950 text-purple-300 border border-purple-800 text-[10px] font-black font-mono">
+                              {progress.progressText}
+                            </span>
+                            {progress.isFullyPaid ? (
+                              <span className="text-[9px] font-bold text-emerald-400 bg-emerald-950/60 px-1 py-0.2 rounded border border-emerald-800">
+                                ✓ Totalmente Paga
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-slate-400 font-medium">
+                                ({progress.paidCount}p / {progress.remainingCount}r)
+                              </span>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="flex items-center gap-3 text-xs text-slate-300 mt-0.5">
+                          <span className="font-bold text-rose-300">{formatBRL(exp.amount)}</span>
+                          <span>•</span>
+                          <span className="text-slate-400">Venceu em {formatDisplayDate(exp.dueDate)}</span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => onTogglePay(exp.id)}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shrink-0"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Pagar</span>
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

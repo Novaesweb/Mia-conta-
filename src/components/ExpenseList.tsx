@@ -23,9 +23,11 @@ import {
   isDueToday,
   CATEGORY_COLORS,
 } from '../lib/constants';
+import { getInstallmentProgressInfo } from '../lib/installmentProgress';
 
 interface ExpenseListProps {
   expenses: Expense[];
+  allExpenses?: Expense[];
   currentMonthKey?: string;
   onToggleStatus: (id: string) => void;
   onEdit: (expense: Expense) => void;
@@ -37,6 +39,7 @@ interface ExpenseListProps {
 
 export const ExpenseList: React.FC<ExpenseListProps> = ({
   expenses,
+  allExpenses,
   currentMonthKey,
   onToggleStatus,
   onEdit,
@@ -275,6 +278,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
               const overdue = isOverdue(exp.dueDate, exp.status);
               const dueToday = isDueToday(exp.dueDate);
               const catColor = CATEGORY_COLORS[exp.category] || CATEGORY_COLORS['Outros'];
+              const progress = getInstallmentProgressInfo(exp, allExpenses || expenses);
 
               return (
                 <div
@@ -323,7 +327,7 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                     </div>
                   </div>
 
-                  {/* Description & Metadata (No installment clutter) */}
+                  {/* Description & Progress below name */}
                   <div className="md:col-span-4 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span
@@ -331,9 +335,27 @@ export const ExpenseList: React.FC<ExpenseListProps> = ({
                           isPaid ? 'text-slate-400 line-through' : 'text-white'
                         }`}
                       >
-                        {exp.description}
+                        {progress.cleanTitle}
                       </span>
                     </div>
+
+                    {/* Progress Indicator [Pagas]/[Restantes] placed right BELOW the name */}
+                    {progress.isInstallment && (
+                      <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-purple-950/60 text-purple-300 border border-purple-800 text-[11px] font-black font-mono tracking-wide">
+                          {progress.progressText}
+                        </span>
+                        {progress.isFullyPaid ? (
+                          <span className="text-[10px] font-bold text-emerald-400 bg-emerald-950/50 px-1.5 py-0.5 rounded-md border border-emerald-800">
+                            ✓ Totalmente Paga
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-medium text-slate-400">
+                            ({progress.paidCount} paga{progress.paidCount === 1 ? '' : 's'}, {progress.remainingCount} restante{progress.remainingCount === 1 ? '' : 's'})
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                     {/* Payment Method / Notes / Paid At stamp */}
                     <div className="flex items-center gap-2 text-xs text-slate-400 mt-1">

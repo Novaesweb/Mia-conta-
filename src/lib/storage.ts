@@ -253,7 +253,7 @@ export function createInstallmentPurchase(
     expenses.push({
       id: `exp-${groupId}-${i}`,
       userId,
-      description: `${params.title} (${i}/${params.installmentsCount})`,
+      description: params.title,
       amount: params.installmentAmount,
       dueDate,
       monthKey,

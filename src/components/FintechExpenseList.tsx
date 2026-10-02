@@ -11,17 +11,21 @@ import {
   Zap,
   Check,
   Calendar as CalendarIcon,
+  Sparkles,
 } from 'lucide-react';
-import { Expense, FilterStatus } from '../types';
+import { Expense, FilterStatus, InstallmentGroup } from '../types';
 import {
   formatBRL,
   formatISODateToBR,
   isOverdue,
   isDueToday,
 } from '../lib/constants';
+import { getInstallmentProgressInfo } from '../lib/installmentProgress';
 
 interface FintechExpenseListProps {
   expenses: Expense[];
+  allExpenses?: Expense[];
+  installmentGroups?: InstallmentGroup[];
   currentMonthKey: string;
   onToggleStatus: (id: string) => void;
   onEdit: (expense: Expense) => void;
@@ -45,6 +49,8 @@ const CATEGORY_EMOJIS: Record<string, { icon: string; bg: string }> = {
 
 export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
   expenses,
+  allExpenses,
+  installmentGroups,
   onToggleStatus,
   onEdit,
   onDelete,
@@ -61,6 +67,8 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
       setFilter(filterStatusOverride);
     }
   }, [filterStatusOverride]);
+
+  const masterExpensesList = allExpenses && allExpenses.length > 0 ? allExpenses : expenses;
 
   // Filter expenses
   const filtered = expenses.filter((exp) => {
@@ -91,7 +99,7 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
 
   return (
     <div className="w-full bg-white rounded-[28px] p-5 sm:p-6 shadow-sm border border-slate-100/90 space-y-4 transition-all">
-      {/* Card Header (Matching "⚡ Captura automática" style with green check pill) */}
+      {/* Card Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <div className="w-7 h-7 rounded-xl bg-purple-100 text-[#6332ec] flex items-center justify-center font-bold">
@@ -115,7 +123,7 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
           <button
             type="button"
             onClick={() => setFilter('all')}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap ${
+            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
               filter === 'all'
                 ? 'bg-[#6332ec] text-white shadow-md shadow-purple-500/25'
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -126,7 +134,7 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
           <button
             type="button"
             onClick={() => setFilter('pending')}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap ${
+            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
               filter === 'pending'
                 ? 'bg-amber-500 text-white shadow-md shadow-amber-500/25'
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -137,7 +145,7 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
           <button
             type="button"
             onClick={() => setFilter('paid')}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap ${
+            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
               filter === 'paid'
                 ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/25'
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -149,7 +157,7 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
             <button
               type="button"
               onClick={() => setFilter('overdue')}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                 filter === 'overdue'
                   ? 'bg-rose-600 text-white shadow-md shadow-rose-600/25'
                   : 'bg-rose-100 text-rose-700 hover:bg-rose-200'
@@ -182,7 +190,7 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
           <button
             type="button"
             onClick={() => setShowPayAllConfirm(true)}
-            className="px-3 py-1 rounded-xl bg-[#6332ec] hover:bg-purple-700 text-white text-xs font-bold flex items-center gap-1 shadow-sm active:scale-95 transition-all"
+            className="px-3 py-1 rounded-xl bg-[#6332ec] hover:bg-purple-700 text-white text-xs font-bold flex items-center gap-1 shadow-sm active:scale-95 transition-all cursor-pointer"
           >
             <CheckCheck className="w-3.5 h-3.5" />
             <span>Quitar Todas</span>
@@ -209,14 +217,14 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
               <button
                 type="button"
                 onClick={() => setShowPayAllConfirm(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200"
+                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={handlePayAllVisible}
-                className="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 shadow-md"
+                className="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 shadow-md cursor-pointer"
               >
                 Confirmar
               </button>
@@ -244,7 +252,7 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
           <button
             type="button"
             onClick={onOpenNewModal}
-            className="px-4 py-2 rounded-2xl bg-[#6332ec] hover:bg-purple-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-purple-600/30 active:scale-95 transition-all"
+            className="px-4 py-2 rounded-2xl bg-[#6332ec] hover:bg-purple-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-purple-600/30 active:scale-95 transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Adicionar Conta</span>
@@ -259,6 +267,13 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
             const catInfo = CATEGORY_EMOJIS[exp.category] || CATEGORY_EMOJIS['Outros'];
             const itemIcon = exp.icon || catInfo.icon;
             const itemIconBg = exp.iconBg || catInfo.bg;
+
+            // Compute exact installment progress [Pagas]/[Restantes]
+            const progress = getInstallmentProgressInfo(
+              exp,
+              masterExpensesList,
+              installmentGroups || []
+            );
 
             return (
               <div
@@ -279,14 +294,35 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
                   </div>
 
                   <div className="min-w-0 flex-1">
+                    {/* Clean Title without (X/Y) in front */}
                     <h4
                       className={`text-sm sm:text-base font-bold truncate leading-tight flex items-center gap-1.5 ${
                         isPaid ? 'text-slate-400 line-through' : 'text-slate-900 group-hover/item:text-[#6332ec]'
                       } transition-colors`}
                     >
-                      <span className="truncate">{exp.description}</span>
+                      <span className="truncate">{progress.cleanTitle}</span>
                       <Edit2 className="w-3 h-3 opacity-0 group-hover/item:opacity-70 text-[#6332ec] shrink-0 transition-opacity" />
                     </h4>
+
+                    {/* Progress Indicator [Pagas]/[Restantes] placed right BELOW the name */}
+                    {progress.isInstallment && (
+                      <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-purple-50 text-[#6332ec] border border-purple-200/80 text-[11px] font-black tracking-wide font-mono">
+                          {progress.progressText}
+                        </span>
+                        {progress.isFullyPaid ? (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md border border-emerald-200">
+                            <Check className="w-3 h-3 stroke-[3]" />
+                            <span>Totalmente Paga</span>
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-semibold text-slate-400">
+                            ({progress.paidCount} paga{progress.paidCount === 1 ? '' : 's'} • {progress.remainingCount} restante{progress.remainingCount === 1 ? '' : 's'})
+                          </span>
+                        )}
+                      </div>
+                    )}
+
                     <p className="text-xs text-slate-400 mt-0.5 truncate">
                       {exp.category} • {exp.paymentMethod}
                       <span className="text-slate-300"> • </span>
@@ -305,7 +341,7 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
                   </div>
                 </div>
 
-                {/* Right: Value, Status Toggle & Quick Actions (Always Visible on Mobile & Desktop) */}
+                {/* Right: Value, Status Toggle & Quick Actions */}
                 <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                   <div className="text-right cursor-pointer" onClick={() => onEdit(exp)} title="Toque para editar">
                     <span
@@ -334,7 +370,7 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
                     <Check className="w-4 h-4 stroke-[3]" />
                   </button>
 
-                  {/* Edit / Delete quick buttons - Always visible for quick access on mobile & desktop */}
+                  {/* Edit / Delete quick buttons */}
                   <div className="flex items-center gap-0.5 sm:gap-1">
                     <button
                       type="button"
@@ -347,7 +383,7 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        if (window.confirm(`Deseja realmente excluir a conta "${exp.description}" de ${formatBRL(exp.amount)}?`)) {
+                        if (window.confirm(`Deseja realmente excluir a conta "${progress.cleanTitle}" de ${formatBRL(exp.amount)}?`)) {
                           onDelete(exp.id);
                         }
                       }}
@@ -364,7 +400,7 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
         </div>
       )}
 
-      {/* Subtext matching screenshot "✓ Identificado e registrado pelo PingDin" */}
+      {/* Subtext */}
       <div className="pt-2 border-t border-slate-100 flex items-center gap-1.5 text-xs text-slate-400">
         <div className="w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0">
           <Check className="w-2.5 h-2.5 stroke-[3]" />

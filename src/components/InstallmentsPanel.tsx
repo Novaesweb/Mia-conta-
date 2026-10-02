@@ -167,14 +167,19 @@ export const InstallmentsPanel: React.FC<InstallmentsPanelProps> = ({
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <h4 className="text-sm font-bold text-white truncate">{group.title}</h4>
+                      <h4 className="text-sm font-bold text-white truncate">{group.title.replace(/\s*\(\d+\/\d+\)\s*$/, '').trim()}</h4>
                       {isCompleted && (
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                          Totalmente Quitado
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                          ✓ Totalmente Paga
                         </span>
                       )}
                     </div>
+
+                    {/* Indicator [Pagas]/[Restantes] below the name */}
                     <div className="flex items-center gap-2 mt-1">
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-purple-950/60 text-purple-300 border border-purple-800 text-[11px] font-black font-mono tracking-wide">
+                        {paidCount}/{Math.max(0, total - paidCount)}
+                      </span>
                       <span
                         className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${catColor.badge} border ${catColor.border}`}
                       >
@@ -200,7 +205,7 @@ export const InstallmentsPanel: React.FC<InstallmentsPanelProps> = ({
                 <div className="mt-3.5 space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-slate-400 font-medium">
-                      Progresso: <span className="text-white font-bold">{paidCount}/{total}</span> parcelas pagas
+                      Progresso: <span className="text-purple-300 font-bold font-mono">{paidCount}/{Math.max(0, total - paidCount)}</span> ({paidCount} paga{paidCount === 1 ? '' : 's'}, {Math.max(0, total - paidCount)} restante{Math.max(0, total - paidCount) === 1 ? '' : 's'})
                     </span>
                     <span className="text-indigo-400 font-semibold">{percentage}%</span>
                   </div>
