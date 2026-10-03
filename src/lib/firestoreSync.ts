@@ -29,7 +29,8 @@ function cleanObject<T extends Record<string, any>>(obj: T): Record<string, any>
 }
 
 function getSafeUid(userId: string): string {
-  return auth.currentUser?.uid || userId;
+  if (userId) return userId;
+  return auth.currentUser?.uid || 'admin';
 }
 
 export async function syncUserProfile(user: User): Promise<void> {

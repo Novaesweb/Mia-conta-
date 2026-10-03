@@ -14,6 +14,9 @@ import { verifyPin, DEFAULT_PIN } from './pinAuth';
 const LOCAL_REQUESTS_KEY = 'contas_em_dia_account_requests_cache_v1';
 const CURRENT_SESSION_KEY = 'contas_em_dia_auth_session_v1';
 
+// Official TI and Admin WhatsApp Contact
+export const ADMIN_TI_WHATSAPP = '51981964238';
+
 // Hash password/pin with secure salt
 export async function hashPassword(password: string): Promise<string> {
   const encoder = new TextEncoder();
@@ -42,7 +45,7 @@ export function formatPhoneDisplay(phone: string): string {
 
 // Generate direct WhatsApp link
 export function getWhatsAppDirectLink(phone: string, text: string): string {
-  const digits = cleanPhoneNumber(phone);
+  const digits = cleanPhoneNumber(phone) || ADMIN_TI_WHATSAPP;
   const fullNumber = digits.startsWith('55') ? digits : `55${digits}`;
   return `https://wa.me/${fullNumber}?text=${encodeURIComponent(text)}`;
 }
@@ -187,11 +190,13 @@ export async function submitAccountRequest(
       };
     }
 
+    // Fixed, permanent, deterministic user ID based on phone (e.g. user_11987654321)
+    const fixedUserId = `user_${cleanedPhone}`;
+
     // Authenticate / provision dedicated Firebase Auth account for this phone
     const userEmail = `user_${cleanedPhone}@contas.local`;
     const userSecret = `UserSecret_${pwdHash.slice(0, 16)}!`;
-    const authUser = await authenticateFirebaseUser(userEmail, userSecret);
-    const resolvedUid = authUser?.uid || `user_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    await authenticateFirebaseUser(userEmail, userSecret);
 
     if (existingPhone) {
       if (existingPhone.status === 'approved') {
@@ -221,7 +226,7 @@ export async function submitAccountRequest(
     }
 
     const newRequest: AccountRequest = {
-      id: resolvedUid,
+      id: fixedUserId,
       name: trimmedName,
       whatsapp: cleanedPhone,
       passwordHash: pwdHash,
@@ -231,8 +236,8 @@ export async function submitAccountRequest(
       notes: 'Conta independente criada via aplicativo',
     };
 
-    // Save to Firestore
-    await setDoc(doc(db, 'account_requests', resolvedUid), newRequest);
+    // Save to Firestore with permanent fixed ID
+    await setDoc(doc(db, 'account_requests', fixedUserId), newRequest);
 
     // Update local cache
     const cached = loadCachedAccountRequests();
@@ -345,12 +350,11 @@ export async function verify6DigitPinAccess(enteredPin: string): Promise<LoginRe
   const isMasterAdmin = pin === DEFAULT_PIN || (await verifyPin(pin));
   if (isMasterAdmin) {
     // Authenticate Firebase Auth as Master Admin
-    const adminUser = await authenticateFirebaseUser('admin_master@contas.local', 'MasterAdmin180325!');
-    const adminUid = adminUser?.uid || 'admin';
+    await authenticateFirebaseUser('admin_master@contas.local', 'MasterAdmin180325!');
     return {
       success: true,
       isAdmin: true,
-      user: { id: adminUid, name: 'Lucas Alencar', whatsapp: '' },
+      user: { id: 'admin', name: 'Lucas Alencar', whatsapp: ADMIN_TI_WHATSAPP },
     };
   }
 
@@ -386,14 +390,14 @@ export async function verify6DigitPinAccess(enteredPin: string): Promise<LoginRe
     const cleaned = cleanPhoneNumber(matchingAccount.whatsapp);
     const userEmail = `user_${cleaned}@contas.local`;
     const userSecret = `UserSecret_${pinHash.slice(0, 16)}!`;
-    const authUser = await authenticateFirebaseUser(userEmail, userSecret);
-    const resolvedUid = authUser?.uid || matchingAccount.id;
+    await authenticateFirebaseUser(userEmail, userSecret);
+    const fixedUserId = matchingAccount.id || `user_${cleaned}`;
 
     return {
       success: true,
       isAdmin: false,
       user: {
-        id: resolvedUid,
+        id: fixedUserId,
         name: matchingAccount.name,
         whatsapp: matchingAccount.whatsapp,
       },

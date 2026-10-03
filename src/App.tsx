@@ -62,6 +62,7 @@ import {
   fetchAllAccountRequests,
   getSavedSession,
   saveSession,
+  ADMIN_TI_WHATSAPP,
 } from './lib/accountRequests';
 import { PinLockScreen } from './components/PinLockScreen';
 import { FintechHeader } from './components/FintechHeader';
@@ -96,7 +97,7 @@ export default function App() {
     () => (isSessionUnlocked() && initialSession.isUnlocked ? (initialSession.isAdmin ?? false) : false)
   );
   const [currentAuthUser, setCurrentAuthUser] = useState<{ id: string; name: string; whatsapp: string } | null>(
-    () => (isSessionUnlocked() && initialSession.isUnlocked ? initialSession.user || (initialSession.isAdmin ? { id: 'admin', name: 'Lucas Alencar', whatsapp: '' } : null) : null)
+    () => (isSessionUnlocked() && initialSession.isUnlocked ? initialSession.user || (initialSession.isAdmin ? { id: 'admin', name: 'Lucas Alencar', whatsapp: ADMIN_TI_WHATSAPP } : null) : null)
   );
 
   // Active User ID for complete logical separation
@@ -1110,7 +1111,7 @@ export default function App() {
         <PinLockScreen
           onUnlocked={(adminMode = false, user) => {
             const isAdm = !!adminMode;
-            const authUser = user || (isAdm ? { id: 'admin', name: 'Lucas Alencar', whatsapp: '' } : null);
+            const authUser = user || (isAdm ? { id: 'admin', name: 'Lucas Alencar', whatsapp: ADMIN_TI_WHATSAPP } : null);
             setIsAdmin(isAdm);
             setCurrentAuthUser(authUser);
             setIsUnlocked(true);

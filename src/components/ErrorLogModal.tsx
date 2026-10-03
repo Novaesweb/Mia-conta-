@@ -17,7 +17,7 @@ import {
   formatLogsForSupport,
   AppErrorLog,
 } from '../lib/errorLogger';
-import { getWhatsAppDirectLink } from '../lib/accountRequests';
+import { getWhatsAppDirectLink, ADMIN_TI_WHATSAPP, formatPhoneDisplay } from '../lib/accountRequests';
 import toast from 'react-hot-toast';
 
 interface ErrorLogModalProps {
@@ -64,7 +64,7 @@ export const ErrorLogModal: React.FC<ErrorLogModalProps> = ({ isOpen, onClose })
 
   const handleSendWhatsApp = () => {
     const text = formatLogsForSupport();
-    const url = getWhatsAppDirectLink('', text);
+    const url = getWhatsAppDirectLink(ADMIN_TI_WHATSAPP, text);
     window.open(url, '_blank');
   };
 
@@ -160,7 +160,7 @@ export const ErrorLogModal: React.FC<ErrorLogModalProps> = ({ isOpen, onClose })
             className="w-full sm:flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20 active:scale-95 transition-all cursor-pointer"
           >
             <MessageCircle className="w-4 h-4" />
-            <span>Chamar TI no WhatsApp</span>
+            <span>Chamar TI no WhatsApp ({formatPhoneDisplay(ADMIN_TI_WHATSAPP)})</span>
           </button>
 
           <button

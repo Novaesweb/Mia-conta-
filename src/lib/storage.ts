@@ -50,9 +50,13 @@ export function loadStoredData(userId: string = 'admin'): {
 
     // 1. Load expenses
     let rawExpenses = localStorage.getItem(expKey);
-    // Legacy migration for admin only
+    // Comprehensive fallback for admin to guarantee no debts are ever missed
     if (!rawExpenses && userId === 'admin') {
-      rawExpenses = localStorage.getItem(EXPENSES_KEY);
+      rawExpenses =
+        localStorage.getItem(EXPENSES_KEY) ||
+        localStorage.getItem('fintech_expenses_v2_admin') ||
+        localStorage.getItem('contas_em_dia_expenses_v2') ||
+        localStorage.getItem('contas_em_dia_expenses');
     }
 
     if (rawExpenses) {
@@ -77,7 +81,10 @@ export function loadStoredData(userId: string = 'admin'): {
     // 2. Load installments
     let rawInstallments = localStorage.getItem(instKey);
     if (!rawInstallments && userId === 'admin') {
-      rawInstallments = localStorage.getItem(INSTALLMENTS_KEY);
+      rawInstallments =
+        localStorage.getItem(INSTALLMENTS_KEY) ||
+        localStorage.getItem('fintech_installments_v2_admin') ||
+        localStorage.getItem('contas_em_dia_installments_v2');
     }
     if (rawInstallments) {
       try {
@@ -93,7 +100,10 @@ export function loadStoredData(userId: string = 'admin'): {
     // 3. Load recurring templates
     let rawRecurring = localStorage.getItem(recKey);
     if (!rawRecurring && userId === 'admin') {
-      rawRecurring = localStorage.getItem(RECURRING_KEY);
+      rawRecurring =
+        localStorage.getItem(RECURRING_KEY) ||
+        localStorage.getItem('fintech_recurring_v2_admin') ||
+        localStorage.getItem('contas_em_dia_recurring_v2');
     }
     if (rawRecurring) {
       try {
@@ -109,7 +119,10 @@ export function loadStoredData(userId: string = 'admin'): {
     // 4. Load settings
     let rawSettings = localStorage.getItem(setKey);
     if (!rawSettings && userId === 'admin') {
-      rawSettings = localStorage.getItem(SETTINGS_KEY);
+      rawSettings =
+        localStorage.getItem(SETTINGS_KEY) ||
+        localStorage.getItem('fintech_settings_v2_admin') ||
+        localStorage.getItem('contas_em_dia_settings_v2');
     }
     if (rawSettings) {
       try {

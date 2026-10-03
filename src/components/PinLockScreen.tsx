@@ -27,6 +27,7 @@ import {
   cleanPhoneNumber,
   getWhatsAppDirectLink,
   saveSession,
+  ADMIN_TI_WHATSAPP,
 } from '../lib/accountRequests';
 import {
   isBiometricsSupported,
@@ -900,8 +901,8 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
             <div className="flex flex-col gap-1.5 pt-1">
               <a
                 href={getWhatsAppDirectLink(
-                  pendingAccountInfo.whatsapp,
-                  `Olá! Meu nome é ${pendingAccountInfo.name} e meu código de 6 dígitos no Contas em Dia está aguardando aprovação. Você pode liberar meu acesso?`
+                  ADMIN_TI_WHATSAPP,
+                  `Olá! Meu nome é ${pendingAccountInfo.name} (${pendingAccountInfo.whatsapp ? formatPhoneDisplay(pendingAccountInfo.whatsapp) : ''}) e meu código de 6 dígitos no Contas em Dia está aguardando aprovação. Você pode liberar meu acesso?`
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -985,7 +986,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
             <div className="flex flex-col gap-1.5 pt-1">
               <a
                 href={getWhatsAppDirectLink(
-                  forgotPhone || '5511999999999',
+                  ADMIN_TI_WHATSAPP,
                   `Olá, Lucas! Esqueci meu código de 6 dígitos de acesso ao app Contas em Dia. Meu nome é ${forgotName.trim() || 'Usuário'}${forgotPhone ? ` e meu WhatsApp cadastrado é ${formatPhoneDisplay(forgotPhone)}` : ''}. Você poderia trocar meu código pelo seu Painel de Administrador, por favor?`
                 )}
                 target="_blank"
