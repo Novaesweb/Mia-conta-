@@ -12,6 +12,8 @@ import {
   Check,
   Calendar as CalendarIcon,
   Sparkles,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { Expense, FilterStatus, InstallmentGroup } from '../types';
 import {
@@ -32,6 +34,8 @@ interface FintechExpenseListProps {
   onDelete: (id: string) => void;
   onOpenNewModal: () => void;
   filterStatusOverride?: FilterStatus | null;
+  hideValues?: boolean;
+  onToggleHideValues?: () => void;
 }
 
 const CATEGORY_EMOJIS: Record<string, { icon: string; bg: string }> = {
@@ -56,6 +60,8 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
   onDelete,
   onOpenNewModal,
   filterStatusOverride,
+  hideValues = false,
+  onToggleHideValues,
 }) => {
   const [filter, setFilter] = useState<FilterStatus>(filterStatusOverride || 'all');
   const [search, setSearch] = useState('');
@@ -110,9 +116,27 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
           </h2>
         </div>
 
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-700">
-          <Check className="w-3 h-3 text-emerald-600 stroke-[3]" />
-          <span>Sincronizado</span>
+        <div className="flex items-center gap-2">
+          {onToggleHideValues && (
+            <button
+              type="button"
+              onClick={onToggleHideValues}
+              className={`px-2.5 py-1 rounded-xl border flex items-center gap-1.5 text-xs font-bold transition-all active:scale-95 cursor-pointer ${
+                hideValues
+                  ? 'bg-purple-100 border-purple-300 text-[#6332ec] shadow-xs'
+                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-[#6332ec] hover:border-purple-300'
+              }`}
+              title={hideValues ? 'Mostrar valores das dívidas' : 'Ocultar valores das dívidas (olhinho)'}
+            >
+              {hideValues ? <EyeOff className="w-3.5 h-3.5 text-[#6332ec]" /> : <Eye className="w-3.5 h-3.5 text-slate-500" />}
+              <span>{hideValues ? 'Mostrar dívidas' : 'Ocultar dívidas'}</span>
+            </button>
+          )}
+
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-700">
+            <Check className="w-3 h-3 text-emerald-600 stroke-[3]" />
+            <span className="hidden sm:inline">Sincronizado</span>
+          </div>
         </div>
       </div>
 
@@ -349,7 +373,7 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
                         isPaid ? 'text-slate-400 line-through' : 'text-slate-900'
                       }`}
                     >
-                      {formatBRL(exp.amount)}
+                      {hideValues ? '••••••' : formatBRL(exp.amount)}
                     </span>
                     <span className="text-[10px] text-slate-400 block">
                       {isPaid ? '✓ Quitado' : overdue ? '⚠️ Atrasado' : 'A pagar'}

@@ -17,7 +17,7 @@ import {
   Terminal,
   X,
 } from 'lucide-react';
-import { setSessionUnlocked } from '../lib/pinAuth';
+import { setSessionUnlocked, resetPinSecurity, DEFAULT_PIN } from '../lib/pinAuth';
 import {
   submitAccountRequest,
   verify6DigitPinAccess,
@@ -211,7 +211,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
             'Tentativa de acesso com código de 6 dígitos não reconhecido',
             { digitsEntered: '******' }
           );
-          setPinErrorMessage('[ERR-AUTH-001] Código incorreto. Chame a TI se esqueceu.');
+          setPinErrorMessage('Senha errada');
         }
 
         setTimeout(() => {
@@ -983,24 +983,24 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
               </div>
             </div>
 
-            <div className="flex flex-col gap-1.5 pt-1">
+            <div className="flex flex-col gap-2 pt-1">
               <a
                 href={getWhatsAppDirectLink(
                   ADMIN_TI_WHATSAPP,
-                  `Olá, Lucas! Esqueci meu código de 6 dígitos de acesso ao app Contas em Dia. Meu nome é ${forgotName.trim() || 'Usuário'}${forgotPhone ? ` e meu WhatsApp cadastrado é ${formatPhoneDisplay(forgotPhone)}` : ''}. Você poderia trocar meu código pelo seu Painel de Administrador, por favor?`
+                  `Olá! Esqueci meu código de 6 dígitos de acesso ao app Contas em Dia. Meu nome é ${forgotName.trim() || 'Usuário'}${forgotPhone ? ` e meu WhatsApp cadastrado é ${formatPhoneDisplay(forgotPhone)}` : ''}. Você poderia trocar meu código pelo seu Painel de Administrador, por favor?`
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20 transition-all cursor-pointer active:scale-95"
               >
                 <MessageCircle className="w-4 h-4" />
-                <span>Pedir Nova Senha com Lucas no WhatsApp</span>
+                <span>Pedir Nova Senha ao Administrador no WhatsApp</span>
               </a>
 
               <button
                 type="button"
                 onClick={() => setIsForgotModalOpen(false)}
-                className="w-full py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                className="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
               >
                 Voltar
               </button>

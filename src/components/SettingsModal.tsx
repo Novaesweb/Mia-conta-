@@ -19,6 +19,8 @@ import {
   Smile,
   Fingerprint,
   Terminal,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { UserFinancialSettings } from '../types';
 import { ChangePinModal } from './ChangePinModal';
@@ -54,6 +56,9 @@ interface SettingsModalProps {
   onOpenApprovals?: () => void;
   pendingApprovalsCount?: number;
   isAdmin?: boolean;
+  hideValues?: boolean;
+  onToggleHideValues?: () => void;
+  onOpenWhatsNew?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -69,6 +74,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onOpenApprovals,
   pendingApprovalsCount = 0,
   isAdmin = false,
+  hideValues = false,
+  onToggleHideValues,
+  onOpenWhatsNew,
 }) => {
   const [income, setIncome] = useState(String(settings.monthlyIncome));
   const [intervalSecs, setIntervalSecs] = useState(String(settings.phraseIntervalSeconds || 60));
@@ -299,6 +307,47 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </button>
           </form>
 
+          {/* Privacy & Eye Mode (Ocultar quanto estou devendo) */}
+          {onToggleHideValues && (
+            <div className="pt-3 border-t border-slate-800 space-y-2">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-bold text-slate-300 flex items-center gap-1.5 uppercase tracking-wider">
+                  <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>Modo Privacidade (Olhinho)</span>
+                </h4>
+                <span
+                  className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
+                    hideValues
+                      ? 'bg-purple-500/20 text-purple-400 border-purple-500/30'
+                      : 'bg-slate-800 text-slate-400 border-slate-700'
+                  }`}
+                >
+                  {hideValues ? 'Valores Ocultos' : 'Valores Visíveis'}
+                </span>
+              </div>
+              <div className="p-3 bg-slate-800/60 border border-slate-700/60 rounded-xl flex items-center justify-between gap-3">
+                <div className="text-xs text-slate-300">
+                  <p className="font-semibold text-white">Ocultar quanto estou devendo</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    Substitui valores de dívidas e parcelas por bolinhas (••••••). Você também pode clicar no olhinho no topo a qualquer momento.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onToggleHideValues}
+                  className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 shrink-0 transition-all cursor-pointer ${
+                    hideValues
+                      ? 'bg-purple-600 text-white border-purple-500 shadow-md'
+                      : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-600'
+                  }`}
+                >
+                  {hideValues ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  <span>{hideValues ? 'Mostrar' : 'Ocultar'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Notifications & Reminders Section */}
           <div className="pt-3 border-t border-slate-800 space-y-2.5">
             <div className="flex items-center justify-between">
@@ -439,6 +488,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   }`}
                 >
                   {isBioEnabled ? 'Ativada' : 'Desativada'}
+                </span>
+              </button>
+            )}
+
+            {/* What's New / Novidades da Versão */}
+            {onOpenWhatsNew && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenWhatsNew();
+                }}
+                className="w-full p-2.5 rounded-lg bg-gradient-to-r from-purple-900/40 to-indigo-900/40 hover:from-purple-900/60 hover:to-indigo-900/60 text-slate-200 border border-purple-500/40 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                  <span>Novidades da Versão (O que há de novo)</span>
+                </div>
+                <span className="text-[10px] text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded-full font-bold border border-amber-500/30">
+                  v2.4
                 </span>
               </button>
             )}

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, Calendar, Pencil, Check, X, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Calendar, Pencil, Check, X, Sparkles, Eye, EyeOff } from 'lucide-react';
 import { MONTH_NAMES_PT, formatBRL } from '../lib/constants';
 
 interface FintechHeroCardProps {
@@ -10,6 +10,8 @@ interface FintechHeroCardProps {
   pendingTotal: number;
   monthlyLimit: number;
   onUpdateLimit: (newLimit: number) => void;
+  hideValues?: boolean;
+  onToggleHideValues?: () => void;
 }
 
 export const FintechHeroCard: React.FC<FintechHeroCardProps> = ({
@@ -20,6 +22,8 @@ export const FintechHeroCard: React.FC<FintechHeroCardProps> = ({
   pendingTotal,
   monthlyLimit,
   onUpdateLimit,
+  hideValues = false,
+  onToggleHideValues,
 }) => {
   const [isEditingLimit, setIsEditingLimit] = useState(false);
   const [tempLimit, setTempLimit] = useState(monthlyLimit ? String(monthlyLimit) : '7000');
@@ -161,11 +165,23 @@ export const FintechHeroCard: React.FC<FintechHeroCardProps> = ({
           </div>
         </div>
 
-        {/* Total Previsto & Big Value */}
+        {/* Total Previsto & Big Value with Eye Toggle */}
         <div className="mt-2 relative z-10">
-          <span className="text-purple-200 text-xs sm:text-sm font-medium">Total previsto</span>
+          <div className="flex items-center gap-2">
+            <span className="text-purple-200 text-xs sm:text-sm font-medium">Total previsto</span>
+            {onToggleHideValues && (
+              <button
+                type="button"
+                onClick={onToggleHideValues}
+                className="p-1 rounded-full hover:bg-white/20 text-purple-200 hover:text-white transition-all active:scale-90 cursor-pointer"
+                title={hideValues ? 'Mostrar valores' : 'Ocultar valores'}
+              >
+                {hideValues ? <EyeOff className="w-4 h-4 text-purple-300" /> : <Eye className="w-4 h-4" />}
+              </button>
+            )}
+          </div>
           <div className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white mt-0.5">
-            {formatBRL(totalExpenses)}
+            {hideValues ? '••••••••' : formatBRL(totalExpenses)}
           </div>
         </div>
 
@@ -174,13 +190,25 @@ export const FintechHeroCard: React.FC<FintechHeroCardProps> = ({
           <div>
             <span className="text-purple-200 text-xs font-medium block">Pago</span>
             <span className="text-base sm:text-lg font-black text-white mt-0.5 block truncate">
-              {formatBRL(paidTotal)}
+              {hideValues ? '••••••' : formatBRL(paidTotal)}
             </span>
           </div>
           <div>
-            <span className="text-purple-200 text-xs font-medium block">A pagar</span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-purple-200 text-xs font-medium">A pagar (Devendo)</span>
+              {onToggleHideValues && (
+                <button
+                  type="button"
+                  onClick={onToggleHideValues}
+                  className="p-0.5 rounded-full hover:bg-white/20 text-purple-200 hover:text-white transition-all active:scale-90 cursor-pointer"
+                  title={hideValues ? 'Mostrar quanto estou devendo' : 'Ocultar quanto estou devendo (olhinho)'}
+                >
+                  {hideValues ? <EyeOff className="w-3.5 h-3.5 text-purple-300" /> : <Eye className="w-3.5 h-3.5" />}
+                </button>
+              )}
+            </div>
             <span className="text-base sm:text-lg font-black text-white mt-0.5 block truncate">
-              {formatBRL(pendingTotal)}
+              {hideValues ? '••••••' : formatBRL(pendingTotal)}
             </span>
           </div>
         </div>
@@ -223,7 +251,7 @@ export const FintechHeroCard: React.FC<FintechHeroCardProps> = ({
               className="w-full py-2 px-4 rounded-2xl bg-white/15 hover:bg-white/20 backdrop-blur-md text-xs font-semibold text-white flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-98 cursor-pointer"
               title="Clique para editar o limite mensal"
             >
-              <span>Limite mensal: {formatBRL(limitValue)}</span>
+              <span>Limite mensal: {hideValues ? '••••••' : formatBRL(limitValue)}</span>
               <Pencil className="w-3 h-3 text-purple-200" />
             </button>
           )}

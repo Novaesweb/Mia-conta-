@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import toast, { Toaster } from 'react-hot-toast';
+import toast from 'react-hot-toast';
 import {
   Wallet,
   Calendar,
@@ -78,6 +78,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { ApprovalPanelModal } from './components/ApprovalPanelModal';
 import { DueRemindersModal } from './components/DueRemindersModal';
 import { PWAInstallModal } from './components/PWAInstallModal';
+import { WhatsNewModal, WHATS_NEW_STORAGE_KEY } from './components/WhatsNewModal';
 import { NotificationPermissionPrompt } from './components/NotificationPermissionPrompt';
 import { usePWAInstall } from './lib/usePWAInstall';
 import {
@@ -141,6 +142,46 @@ export default function App() {
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
 
+  // What's New Updates Modal (Shows once automatically on entry, never again once dismissed)
+  const [isWhatsNewOpen, setIsWhatsNewOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(WHATS_NEW_STORAGE_KEY) !== 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  // Eye Toggle State (Ocultar/Mostrar quanto estou devendo)
+  const HIDE_DEBT_STORAGE_KEY = 'contas_em_dia_hide_debt_amounts_v1';
+  const [hideValues, setHideValues] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(HIDE_DEBT_STORAGE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleToggleHideValues = useCallback(() => {
+    let nextValue = false;
+    setHideValues((prev) => {
+      nextValue = !prev;
+      return nextValue;
+    });
+
+    try {
+      localStorage.setItem(HIDE_DEBT_STORAGE_KEY, String(nextValue));
+    } catch {
+      // ignore
+    }
+
+    setTimeout(() => {
+      toast(nextValue ? 'Valores das dívidas ocultados 🙈' : 'Valores das dívidas visíveis 👁️', {
+        icon: nextValue ? '🔒' : '👁️',
+        duration: 2200,
+      });
+    }, 0);
+  }, []);
+
   // Realtime subscription for account creation & approval notifications (Admin only)
   useEffect(() => {
     const unsubscribeAccounts = subscribeToAccountRequests((requests) => {
@@ -151,30 +192,32 @@ export default function App() {
       if (isAdmin && prevPendingCountRef.current > 0 && pendingCount > prevPendingCountRef.current) {
         const latest = requests.find((r) => r.status === 'pending');
         if (latest) {
-          toast(
-            (t) => (
-              <div className="flex flex-col gap-1 text-xs text-left">
-                <div className="flex items-center gap-1.5 font-bold text-amber-500">
-                  <span className="text-base">🔔</span>
-                  <span>Novo cadastro para aprovar!</span>
+          setTimeout(() => {
+            toast(
+              (t) => (
+                <div className="flex flex-col gap-1 text-xs text-left">
+                  <div className="flex items-center gap-1.5 font-bold text-amber-500">
+                    <span className="text-base">🔔</span>
+                    <span>Novo cadastro para aprovar!</span>
+                  </div>
+                  <div className="text-slate-700">
+                    <strong className="text-slate-900">{latest.name}</strong> ({latest.whatsapp})
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toast.dismiss(t.id);
+                      setIsApprovalPanelOpen(true);
+                    }}
+                    className="mt-1 px-2.5 py-1 bg-[#6332ec] hover:bg-[#4d16c9] text-white rounded text-[11px] font-bold self-start cursor-pointer"
+                  >
+                    Abrir Aprovações
+                  </button>
                 </div>
-                <div className="text-slate-700">
-                  <strong className="text-slate-900">{latest.name}</strong> ({latest.whatsapp})
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    toast.dismiss(t.id);
-                    setIsApprovalPanelOpen(true);
-                  }}
-                  className="mt-1 px-2.5 py-1 bg-[#6332ec] hover:bg-[#4d16c9] text-white rounded text-[11px] font-bold self-start cursor-pointer"
-                >
-                  Abrir Aprovações
-                </button>
-              </div>
-            ),
-            { duration: 8000 }
-          );
+              ),
+              { duration: 8000 }
+            );
+          }, 100);
         }
       }
       prevPendingCountRef.current = pendingCount;
@@ -210,53 +253,57 @@ export default function App() {
 
       const due3Days = checkAndNotify3DaysDue(expenses);
       if (due3Days.length > 0) {
-        toast(
-          (t) => (
-            <div className="flex flex-col gap-1 text-xs text-left">
-              <div className="flex items-center gap-1.5 font-bold text-amber-600">
-                <span className="text-base">⏰</span>
-                <span>Conta vencendo em 3 dias!</span>
+        setTimeout(() => {
+          toast(
+            (t) => (
+              <div className="flex flex-col gap-1 text-xs text-left">
+                <div className="flex items-center gap-1.5 font-bold text-amber-600">
+                  <span className="text-base">⏰</span>
+                  <span>Conta vencendo em 3 dias!</span>
+                </div>
+                <div className="text-slate-700">
+                  {due3Days.length === 1 ? (
+                    <>
+                      <strong className="text-slate-900">{due3Days[0].description}</strong> ({formatBRL(due3Days[0].amount)}) vence em{' '}
+                      {formatDisplayDate(due3Days[0].dueDate)}.
+                    </>
+                  ) : (
+                    `Você tem ${due3Days.length} contas vencendo em 3 dias.`
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    toast.dismiss(t.id);
+                    setIsRemindersModalOpen(true);
+                  }}
+                  className="mt-1 px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded text-[11px] self-start shadow-xs cursor-pointer"
+                >
+                  Ver Lembretes
+                </button>
               </div>
-              <div className="text-slate-700">
-                {due3Days.length === 1 ? (
-                  <>
-                    <strong className="text-slate-900">{due3Days[0].description}</strong> ({formatBRL(due3Days[0].amount)}) vence em{' '}
-                    {formatDisplayDate(due3Days[0].dueDate)}.
-                  </>
-                ) : (
-                  `Você tem ${due3Days.length} contas vencendo em 3 dias.`
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  toast.dismiss(t.id);
-                  setIsRemindersModalOpen(true);
-                }}
-                className="mt-1 px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded text-[11px] self-start shadow-xs cursor-pointer"
-              >
-                Ver Lembretes
-              </button>
-            </div>
-          ),
-          { duration: 9000 }
-        );
+            ),
+            { duration: 9000 }
+          );
+        }, 300);
       }
 
       // Morning bills reminder & greeting check
       const morningGreeting = checkAndNotifyMorningGreeting(expenses);
       if (morningGreeting) {
-        toast(morningGreeting, {
-          icon: '☀️',
-          style: {
-            background: '#ffffff',
-            color: '#78350f',
-            fontWeight: 'bold',
-            fontSize: '13px',
-            border: '1px solid #fef3c7',
-          },
-          duration: 8000,
-        });
+        setTimeout(() => {
+          toast(morningGreeting, {
+            icon: '☀️',
+            style: {
+              background: '#ffffff',
+              color: '#78350f',
+              fontWeight: 'bold',
+              fontSize: '13px',
+              border: '1px solid #fef3c7',
+            },
+            duration: 8000,
+          });
+        }, 500);
       }
     }
   }, [expenses, isUnlocked]);
@@ -1051,23 +1098,9 @@ export default function App() {
 
   const [filterStatusOverride, setFilterStatusOverride] = useState<FilterStatus | null>(null);
 
-  // If locked, render 6-Digit PIN Screen
-  if (!isUnlocked) {
-    return (
-      <>
-        <Toaster
-          position="top-right"
-          toastOptions={{
-            style: {
-              background: '#ffffff',
-              color: '#0f172a',
-              border: '1px solid #e2e8f0',
-              fontSize: '13px',
-              borderRadius: '16px',
-            },
-          }}
-        />
-        <NotificationPermissionPrompt />
+  return (
+    <div className="min-h-screen bg-[#f6f7fb] text-slate-800 flex flex-col selection:bg-purple-600 selection:text-white pb-24 sm:pb-28">
+      {!isUnlocked ? (
         <PinLockScreen
           onUnlocked={(adminMode = false, user) => {
             const isAdm = !!adminMode;
@@ -1075,189 +1108,179 @@ export default function App() {
             setIsAdmin(isAdm);
             setCurrentAuthUser(authUser);
             setIsUnlocked(true);
-
-            // Clean state first to avoid any residual render
-            setExpenses([]);
-            setInstallmentGroups([]);
-            setRecurringTemplates([]);
-            setSettings(DEFAULT_SETTINGS);
-
-            const newUserId = authUser?.id || (isAdm ? 'admin' : '');
-            if (newUserId) {
-              const cached = loadStoredData(newUserId);
-              setExpenses(cached.expenses);
-              setInstallmentGroups(cached.installmentGroups);
-              setRecurringTemplates(cached.recurringTemplates);
-              setSettings(cached.settings);
-            }
           }}
           onResetAllData={handleClearAll}
         />
-      </>
-    );
-  }
-
-  return (
-    <div className="min-h-screen bg-[#f6f7fb] text-slate-800 flex flex-col selection:bg-purple-600 selection:text-white pb-24 sm:pb-28">
-      {/* Toast notifications */}
-      <Toaster
-        position="top-right"
-        toastOptions={{
-          style: {
-            background: '#ffffff',
-            color: '#0f172a',
-            border: '1px solid #f1f5f9',
-            boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1)',
-            fontSize: '13px',
-            borderRadius: '16px',
-            fontWeight: 600,
-          },
-        }}
-      />
-
-      {/* Main Container - Mobile Centered Style Matching Screenshot */}
-      <div className="w-full max-w-md sm:max-w-xl md:max-w-2xl mx-auto px-4 py-2 space-y-4">
-        {/* Top Header: Olá, Gabriel + Options + Tabs (Despesas / Minhas contas) */}
-        <FintechHeader
-          currentAuthUser={currentAuthUser}
-          isAdmin={isAdmin}
-          activeTab={activeTab}
-          onTabChange={(tab) => {
-            setActiveTab(tab);
-            setFilterStatusOverride(null);
-          }}
-          pendingRequestsCount={pendingRequestsCount}
-          dueRemindersCount={remindersData.totalUpcomingCount}
-          isFirebaseConnected={isFirebaseConnected}
-          isPWAInstalled={isPWAInstalled}
-          onOpenReminders={() => setIsRemindersModalOpen(true)}
-          onOpenApprovals={() => setIsApprovalPanelOpen(true)}
-          onOpenSettings={() => setIsSettingsModalOpen(true)}
-          onOpenInstallModal={() => setIsPWAInstallModalOpen(true)}
-          onLockApp={handleLockApp}
-        />
-
-        {/* 1. Purple Hero Card: Month dropdown, Circular 12% progress, Total previsto, Pago, A pagar, Limite mensal */}
-        <FintechHeroCard
-          currentMonthKey={currentMonthKey}
-          onMonthChange={handleMonthChange}
-          totalExpenses={totalExpenses}
-          paidTotal={paidTotal}
-          pendingTotal={pendingTotal}
-          monthlyLimit={settings.monthlyIncome}
-          onUpdateLimit={handleUpdateIncome}
-        />
-
-        {/* 2. Main Content based on active tab */}
-        {activeTab === 'overview' ? (
-          <>
-            {/* Card 1: ⚡ Captura automática / Contas do Mês com checkmark verde */}
-            <FintechExpenseList
-              expenses={monthExpenses}
-              allExpenses={expenses}
-              installmentGroups={installmentGroups}
-              currentMonthKey={currentMonthKey}
-              onToggleStatus={handleToggleStatus}
-              onEdit={(exp) => {
-                setEditingExpense(exp);
-                setIsExpenseModalOpen(true);
+      ) : (
+        <>
+          {/* Main Container - Mobile Centered Style Matching Screenshot */}
+          <div className="w-full max-w-md sm:max-w-xl md:max-w-2xl mx-auto px-4 py-2 space-y-4">
+            {/* Top Header: Olá, Gabriel + Options + Tabs (Despesas / Minhas contas) */}
+            <FintechHeader
+              currentAuthUser={currentAuthUser}
+              isAdmin={isAdmin}
+              activeTab={activeTab}
+              onTabChange={(tab) => {
+                setActiveTab(tab);
+                setFilterStatusOverride(null);
               }}
-              onDelete={handleDeleteExpense}
-              onOpenNewModal={() => {
-                setEditingExpense(null);
-                setIsExpenseModalOpen(true);
-              }}
-              filterStatusOverride={filterStatusOverride}
+              pendingRequestsCount={pendingRequestsCount}
+              dueRemindersCount={remindersData.totalUpcomingCount}
+              isFirebaseConnected={isFirebaseConnected}
+              isPWAInstalled={isPWAInstalled}
+              hideValues={hideValues}
+              onToggleHideValues={handleToggleHideValues}
+              onOpenReminders={() => setIsRemindersModalOpen(true)}
+              onOpenApprovals={() => setIsApprovalPanelOpen(true)}
+              onOpenSettings={() => setIsSettingsModalOpen(true)}
+              onOpenInstallModal={() => setIsPWAInstallModalOpen(true)}
+              onLockApp={handleLockApp}
             />
 
-            {/* Card 2: ✨ Ping da IA - As parcelas vieram te visitar com badge de calendário OUT 01 */}
-            <FintechAiInsightCard
-              expenses={monthExpenses}
+            {/* 1. Purple Hero Card: Month dropdown, Circular 12% progress, Total previsto, Pago, A pagar, Limite mensal */}
+            <FintechHeroCard
               currentMonthKey={currentMonthKey}
-              onFilterPending={() => setFilterStatusOverride('pending')}
-              onOpenCalendar={() => setActiveTab('calendar')}
+              onMonthChange={handleMonthChange}
+              totalExpenses={totalExpenses}
+              paidTotal={paidTotal}
+              pendingTotal={pendingTotal}
+              monthlyLimit={settings.monthlyIncome}
+              onUpdateLimit={handleUpdateIncome}
+              hideValues={hideValues}
+              onToggleHideValues={handleToggleHideValues}
             />
-          </>
-        ) : (
-          /* Tab 2: Minhas contas / Calendário de Vencimentos */
-          <CalendarView
-            currentMonthKey={currentMonthKey}
-            expenses={expenses}
-            onToggleStatus={handleToggleStatus}
-            onMonthChange={handleMonthChange}
-            onEdit={(exp) => {
-              setEditingExpense(exp);
+
+            {/* 2. Main Content based on active tab */}
+            {activeTab === 'overview' ? (
+              <>
+                {/* Card 1: ⚡ Captura automática / Contas do Mês com checkmark verde */}
+                <FintechExpenseList
+                  expenses={monthExpenses}
+                  allExpenses={expenses}
+                  installmentGroups={installmentGroups}
+                  currentMonthKey={currentMonthKey}
+                  onToggleStatus={handleToggleStatus}
+                  onEdit={(exp) => {
+                    setEditingExpense(exp);
+                    setIsExpenseModalOpen(true);
+                  }}
+                  onDelete={handleDeleteExpense}
+                  onOpenNewModal={() => {
+                    setEditingExpense(null);
+                    setIsExpenseModalOpen(true);
+                  }}
+                  filterStatusOverride={filterStatusOverride}
+                  hideValues={hideValues}
+                  onToggleHideValues={handleToggleHideValues}
+                />
+
+                {/* Card 2: ✨ Ping da IA - As parcelas vieram te visitar com badge de calendário OUT 01 */}
+                <FintechAiInsightCard
+                  expenses={monthExpenses}
+                  currentMonthKey={currentMonthKey}
+                  onFilterPending={() => setFilterStatusOverride('pending')}
+                  onOpenCalendar={() => setActiveTab('calendar')}
+                  hideValues={hideValues}
+                  onToggleHideValues={handleToggleHideValues}
+                />
+              </>
+            ) : (
+              /* Tab 2: Minhas contas / Calendário de Vencimentos */
+              <CalendarView
+                currentMonthKey={currentMonthKey}
+                expenses={expenses}
+                onToggleStatus={handleToggleStatus}
+                onMonthChange={handleMonthChange}
+                onEdit={(exp) => {
+                  setEditingExpense(exp);
+                  setIsExpenseModalOpen(true);
+                }}
+                onDelete={handleDeleteExpense}
+                hideValues={hideValues}
+                onToggleHideValues={handleToggleHideValues}
+              />
+            )}
+          </div>
+
+          {/* Floating Action Button (+) and Frosted Bottom Navigation (Início, Gastos, Análises, Config) */}
+          <FintechBottomNav
+            activeTab={activeTab}
+            onTabChange={(tab) => {
+              setActiveTab(tab);
+              setFilterStatusOverride(null);
+            }}
+            onOpenNewModal={() => {
+              setEditingExpense(null);
               setIsExpenseModalOpen(true);
             }}
-            onDelete={handleDeleteExpense}
+            onOpenSettings={() => setIsSettingsModalOpen(true)}
           />
-        )}
-      </div>
 
-      {/* Floating Action Button (+) and Frosted Bottom Navigation (Início, Gastos, Análises, Config) */}
-      <FintechBottomNav
-        activeTab={activeTab}
-        onTabChange={(tab) => {
-          setActiveTab(tab);
-          setFilterStatusOverride(null);
-        }}
-        onOpenNewModal={() => {
-          setEditingExpense(null);
-          setIsExpenseModalOpen(true);
-        }}
-        onOpenSettings={() => setIsSettingsModalOpen(true)}
-      />
+          {/* Modals */}
+          <ExpenseModal
+            isOpen={isExpenseModalOpen}
+            onClose={() => {
+              setIsExpenseModalOpen(false);
+              setEditingExpense(null);
+            }}
+            currentMonthKey={currentMonthKey}
+            onSaveSingle={handleSaveSingle}
+            onSaveInstallment={handleSaveInstallment}
+            onSaveRecurring={handleSaveRecurring}
+            editingExpense={editingExpense}
+            onUpdateExpense={handleUpdateExpense}
+            onDeleteExpense={handleDeleteExpense}
+            allExpenses={expenses}
+            installmentGroups={installmentGroups}
+          />
 
-      {/* Modals */}
-      <ExpenseModal
-        isOpen={isExpenseModalOpen}
-        onClose={() => {
-          setIsExpenseModalOpen(false);
-          setEditingExpense(null);
-        }}
-        currentMonthKey={currentMonthKey}
-        onSaveSingle={handleSaveSingle}
-        onSaveInstallment={handleSaveInstallment}
-        onSaveRecurring={handleSaveRecurring}
-        editingExpense={editingExpense}
-        onUpdateExpense={handleUpdateExpense}
-        onDeleteExpense={handleDeleteExpense}
-        allExpenses={expenses}
-        installmentGroups={installmentGroups}
-      />
+          <SettingsModal
+            isOpen={isSettingsModalOpen}
+            onClose={() => setIsSettingsModalOpen(false)}
+            settings={settings}
+            onSaveSettings={handleSaveSettings}
+            onExportBackupJSON={handleExportBackup}
+            onImportBackupJSON={handleImportBackup}
+            onClearAll={handleClearAll}
+            isFirebaseConnected={isFirebaseConnected}
+            onForceSyncFirebase={handleForceSyncFirebase}
+            onOpenApprovals={() => setIsApprovalPanelOpen(true)}
+            pendingApprovalsCount={pendingRequestsCount}
+            isAdmin={isAdmin}
+            hideValues={hideValues}
+            onToggleHideValues={handleToggleHideValues}
+            onOpenWhatsNew={() => setIsWhatsNewOpen(true)}
+          />
 
-      <SettingsModal
-        isOpen={isSettingsModalOpen}
-        onClose={() => setIsSettingsModalOpen(false)}
-        settings={settings}
-        onSaveSettings={handleSaveSettings}
-        onExportBackupJSON={handleExportBackup}
-        onImportBackupJSON={handleImportBackup}
-        onClearAll={handleClearAll}
-        isFirebaseConnected={isFirebaseConnected}
-        onForceSyncFirebase={handleForceSyncFirebase}
-        onOpenApprovals={() => setIsApprovalPanelOpen(true)}
-        pendingApprovalsCount={pendingRequestsCount}
-        isAdmin={isAdmin}
-      />
+          <ApprovalPanelModal
+            isOpen={isApprovalPanelOpen}
+            onClose={() => setIsApprovalPanelOpen(false)}
+            requests={accountRequests}
+            onRefresh={() => fetchAllAccountRequests().then(setAccountRequests)}
+          />
 
-      <ApprovalPanelModal
-        isOpen={isApprovalPanelOpen}
-        onClose={() => setIsApprovalPanelOpen(false)}
-        requests={accountRequests}
-        onRefresh={() => fetchAllAccountRequests().then(setAccountRequests)}
-      />
+          <DueRemindersModal
+            isOpen={isRemindersModalOpen}
+            onClose={() => setIsRemindersModalOpen(false)}
+            expenses={expenses}
+            onTogglePay={handleToggleStatus}
+            hideValues={hideValues}
+            onToggleHideValues={handleToggleHideValues}
+          />
 
-      <DueRemindersModal
-        isOpen={isRemindersModalOpen}
-        onClose={() => setIsRemindersModalOpen(false)}
-        expenses={expenses}
-        onTogglePay={handleToggleStatus}
-      />
+          <PWAInstallModal
+            isOpen={isPWAInstallModalOpen}
+            onClose={() => setIsPWAInstallModalOpen(false)}
+          />
+        </>
+      )}
 
-      <PWAInstallModal
-        isOpen={isPWAInstallModalOpen}
-        onClose={() => setIsPWAInstallModalOpen(false)}
+      {/* What's New Updates Modal (Displays once on initial visit/update) */}
+      <WhatsNewModal
+        isOpen={isWhatsNewOpen}
+        onClose={() => setIsWhatsNewOpen(false)}
+        hideValues={hideValues}
+        onToggleHideValues={handleToggleHideValues}
       />
 
       <NotificationPermissionPrompt />

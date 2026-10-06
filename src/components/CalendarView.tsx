@@ -10,6 +10,8 @@ import {
   RotateCcw,
   Edit2,
   Trash2,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { Expense } from '../types';
 import {
@@ -28,6 +30,8 @@ interface CalendarViewProps {
   onMonthChange?: (newMonthKey: string) => void;
   onEdit?: (expense: Expense) => void;
   onDelete?: (id: string) => void;
+  hideValues?: boolean;
+  onToggleHideValues?: () => void;
 }
 
 export const CalendarView: React.FC<CalendarViewProps> = ({
@@ -37,6 +41,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   onMonthChange,
   onEdit,
   onDelete,
+  hideValues = false,
+  onToggleHideValues,
 }) => {
   const [selectedDayDate, setSelectedDayDate] = useState<string | null>(null);
 
@@ -117,43 +123,61 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             </div>
           </div>
 
-          {/* Month Navigator Controls */}
-          {onMonthChange && (
-            <div className="flex items-center gap-1 bg-slate-50 border border-slate-200/90 p-1 rounded-2xl shadow-xs">
+          <div className="flex items-center gap-2">
+            {onToggleHideValues && (
               <button
                 type="button"
-                onClick={handlePrevMonth}
-                className="p-1.5 rounded-xl hover:bg-white hover:shadow-xs text-slate-700 active:scale-90 transition-all cursor-pointer"
-                title="Mês Anterior"
+                onClick={onToggleHideValues}
+                className={`p-2 rounded-2xl border flex items-center gap-1.5 text-xs font-bold transition-all active:scale-95 cursor-pointer shadow-xs ${
+                  hideValues
+                    ? 'bg-purple-100 border-purple-300 text-[#6332ec]'
+                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-[#6332ec] hover:border-purple-300'
+                }`}
+                title={hideValues ? 'Mostrar valores das contas' : 'Ocultar valores das contas (olhinho)'}
               >
-                <ChevronLeft className="w-4 h-4 stroke-[2.5]" />
+                {hideValues ? <EyeOff className="w-4 h-4 text-[#6332ec]" /> : <Eye className="w-4 h-4 text-slate-500" />}
+                <span className="hidden sm:inline">{hideValues ? 'Mostrar' : 'Ocultar'}</span>
               </button>
+            )}
 
-              <span className="text-xs sm:text-sm font-black text-slate-800 px-2 min-w-[110px] text-center tracking-tight">
-                {MONTH_NAMES_PT[month - 1]} {year}
-              </span>
-
-              <button
-                type="button"
-                onClick={handleNextMonth}
-                className="p-1.5 rounded-xl hover:bg-white hover:shadow-xs text-slate-700 active:scale-90 transition-all cursor-pointer"
-                title="Próximo Mês"
-              >
-                <ChevronRight className="w-4 h-4 stroke-[2.5]" />
-              </button>
-
-              {!isCurrentMonth && (
+            {/* Month Navigator Controls */}
+            {onMonthChange && (
+              <div className="flex items-center gap-1 bg-slate-50 border border-slate-200/90 p-1 rounded-2xl shadow-xs">
                 <button
                   type="button"
-                  onClick={handleGoToCurrentMonth}
-                  className="px-2 py-1 ml-0.5 rounded-lg bg-[#6332ec] text-white text-[10px] font-bold hover:bg-purple-700 active:scale-95 transition-all shadow-xs"
-                  title="Voltar para o mês atual"
+                  onClick={handlePrevMonth}
+                  className="p-1.5 rounded-xl hover:bg-white hover:shadow-xs text-slate-700 active:scale-90 transition-all cursor-pointer"
+                  title="Mês Anterior"
                 >
-                  Hoje
+                  <ChevronLeft className="w-4 h-4 stroke-[2.5]" />
                 </button>
-              )}
-            </div>
-          )}
+
+                <span className="text-xs sm:text-sm font-black text-slate-800 px-2 min-w-[110px] text-center tracking-tight">
+                  {MONTH_NAMES_PT[month - 1]} {year}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={handleNextMonth}
+                  className="p-1.5 rounded-xl hover:bg-white hover:shadow-xs text-slate-700 active:scale-90 transition-all cursor-pointer"
+                  title="Próximo Mês"
+                >
+                  <ChevronRight className="w-4 h-4 stroke-[2.5]" />
+                </button>
+
+                {!isCurrentMonth && (
+                  <button
+                    type="button"
+                    onClick={handleGoToCurrentMonth}
+                    className="px-2 py-1 ml-0.5 rounded-lg bg-[#6332ec] text-white text-[10px] font-bold hover:bg-purple-700 active:scale-95 transition-all shadow-xs"
+                    title="Voltar para o mês atual"
+                  >
+                    Hoje
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Days of week header */}
@@ -235,7 +259,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           : 'text-[#6332ec]'
                       }`}
                     >
-                      {formatBRL(totalAmount)}
+                      {hideValues ? '••••' : formatBRL(totalAmount)}
                     </div>
 
                     <div className="flex items-center gap-1">
@@ -352,7 +376,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                         isPaid ? 'text-slate-400 line-through' : 'text-slate-900'
                       }`}
                     >
-                      {formatBRL(e.amount)}
+                      {hideValues ? '••••••' : formatBRL(e.amount)}
                     </span>
 
                     {/* Quick Edit and Delete buttons */}

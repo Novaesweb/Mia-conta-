@@ -7,6 +7,8 @@ import {
   ShieldCheck,
   Settings as SettingsIcon,
   CloudCheck,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { AuthSession } from '../types';
 import appLogoImg from '../assets/app-logo.png';
@@ -20,6 +22,8 @@ interface FintechHeaderProps {
   dueRemindersCount: number;
   isFirebaseConnected: boolean;
   isPWAInstalled: boolean;
+  hideValues?: boolean;
+  onToggleHideValues?: () => void;
   onOpenReminders: () => void;
   onOpenApprovals: () => void;
   onOpenSettings: () => void;
@@ -36,6 +40,8 @@ export const FintechHeader: React.FC<FintechHeaderProps> = ({
   dueRemindersCount,
   isFirebaseConnected,
   isPWAInstalled,
+  hideValues = false,
+  onToggleHideValues,
   onOpenReminders,
   onOpenApprovals,
   onOpenSettings,
@@ -95,8 +101,24 @@ export const FintechHeader: React.FC<FintechHeaderProps> = ({
           </div>
         </div>
 
-        {/* Right: Notification Bell & Options Button (•••) */}
+        {/* Right: Eye (Hide/Show values), Notification Bell & Options Button (•••) */}
         <div className="flex items-center gap-2">
+          {/* Eye Hide/Show Button */}
+          {onToggleHideValues && (
+            <button
+              type="button"
+              onClick={onToggleHideValues}
+              className={`w-10 h-10 rounded-full border shadow-xs flex items-center justify-center transition-all active:scale-95 cursor-pointer ${
+                hideValues
+                  ? 'bg-purple-100/80 border-purple-300 text-[#6332ec] ring-2 ring-purple-400/20'
+                  : 'bg-white border-slate-200/80 text-slate-600 hover:text-[#6332ec] hover:border-purple-300'
+              }`}
+              title={hideValues ? 'Mostrar valores das contas' : 'Ocultar valores das contas'}
+            >
+              {hideValues ? <EyeOff className="w-5 h-5 text-[#6332ec]" /> : <Eye className="w-5 h-5" />}
+            </button>
+          )}
+
           {/* Lembretes Bell Button */}
           <button
             type="button"

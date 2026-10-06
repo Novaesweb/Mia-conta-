@@ -8,6 +8,8 @@ import {
   Calendar,
   Volume2,
   Sparkles,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { Expense } from '../types';
 import { formatBRL } from '../lib/constants';
@@ -26,6 +28,8 @@ interface DueRemindersModalProps {
   onClose: () => void;
   expenses: Expense[];
   onTogglePay: (expenseId: string) => void;
+  hideValues?: boolean;
+  onToggleHideValues?: () => void;
 }
 
 export const DueRemindersModal: React.FC<DueRemindersModalProps> = ({
@@ -33,6 +37,8 @@ export const DueRemindersModal: React.FC<DueRemindersModalProps> = ({
   onClose,
   expenses,
   onTogglePay,
+  hideValues = false,
+  onToggleHideValues,
 }) => {
   const { dueIn3Days, dueTodayOrTomorrow, overdue, totalUpcomingCount } = getUpcomingDueBills(expenses);
   const permissionStatus = getNotificationPermissionStatus();
@@ -72,13 +78,30 @@ export const DueRemindersModal: React.FC<DueRemindersModalProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            {onToggleHideValues && (
+              <button
+                type="button"
+                onClick={onToggleHideValues}
+                className={`p-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+                  hideValues
+                    ? 'bg-purple-950/70 border-purple-500/50 text-purple-300'
+                    : 'bg-slate-800 border-slate-700 text-slate-300 hover:text-white'
+                }`}
+                title={hideValues ? 'Mostrar valores' : 'Ocultar valores (olhinho)'}
+              >
+                {hideValues ? <EyeOff className="w-4 h-4 text-purple-400" /> : <Eye className="w-4 h-4 text-slate-400" />}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Permission Banner if not enabled */}
@@ -141,7 +164,7 @@ export const DueRemindersModal: React.FC<DueRemindersModalProps> = ({
 
                         <div className="flex items-center gap-3 text-xs text-slate-300 mt-0.5">
                           <span className="font-extrabold text-amber-300 text-sm">
-                            {formatBRL(exp.amount)}
+                            {hideValues ? '••••••' : formatBRL(exp.amount)}
                           </span>
                           <span>•</span>
                           <span className="flex items-center gap-1 text-slate-400">
@@ -215,7 +238,7 @@ export const DueRemindersModal: React.FC<DueRemindersModalProps> = ({
                         )}
 
                         <div className="flex items-center gap-3 text-xs text-slate-300 mt-0.5">
-                          <span className="font-bold text-white">{formatBRL(exp.amount)}</span>
+                          <span className="font-bold text-white">{hideValues ? '••••••' : formatBRL(exp.amount)}</span>
                           <span>•</span>
                           <span className="text-slate-400">Vence em {formatDisplayDate(exp.dueDate)}</span>
                         </div>
@@ -276,7 +299,7 @@ export const DueRemindersModal: React.FC<DueRemindersModalProps> = ({
                         )}
 
                         <div className="flex items-center gap-3 text-xs text-slate-300 mt-0.5">
-                          <span className="font-bold text-rose-300">{formatBRL(exp.amount)}</span>
+                          <span className="font-bold text-rose-300">{hideValues ? '••••••' : formatBRL(exp.amount)}</span>
                           <span>•</span>
                           <span className="text-slate-400">Venceu em {formatDisplayDate(exp.dueDate)}</span>
                         </div>

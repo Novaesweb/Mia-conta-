@@ -13,6 +13,8 @@ import {
   Sun,
   Coffee,
   Clock,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { Expense } from '../types';
 import {
@@ -32,6 +34,8 @@ interface FintechAiInsightCardProps {
   currentMonthKey: string;
   onFilterPending?: () => void;
   onOpenCalendar?: () => void;
+  hideValues?: boolean;
+  onToggleHideValues?: () => void;
 }
 
 export const FintechAiInsightCard: React.FC<FintechAiInsightCardProps> = ({
@@ -39,6 +43,8 @@ export const FintechAiInsightCard: React.FC<FintechAiInsightCardProps> = ({
   currentMonthKey,
   onFilterPending,
   onOpenCalendar,
+  hideValues = false,
+  onToggleHideValues,
 }) => {
   // Current active insight index: 0 (1 de 3), 1 (2 de 3), 2 (3 de 3)
   const [currentIndex, setCurrentIndex] = useState<number>(0);
@@ -72,6 +78,8 @@ export const FintechAiInsightCard: React.FC<FintechAiInsightCardProps> = ({
   const overdueExpenses = expenses.filter((e) => isOverdue(e.dueDate, e.status));
   const dueTodayExpenses = expenses.filter((e) => isDueToday(e.dueDate) && e.status === 'pending');
   const installmentCount = expenses.filter((e) => e.type === 'installment').length;
+
+  const displayAmount = (val: number) => (hideValues ? '••••••' : formatBRL(val));
 
   // Next upcoming pending bill
   const nextPendingBill = [...pendingExpenses].sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
@@ -173,7 +181,7 @@ export const FintechAiInsightCard: React.FC<FintechAiInsightCardProps> = ({
                 Alerta: {overdueExpenses.length} conta{overdueExpenses.length > 1 ? 's' : ''} em atraso! 🚨
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed font-medium">
-                Você tem <strong>{formatBRL(overdueExpenses.reduce((s, e) => s + e.amount, 0))}</strong> em atraso. Quite o quanto antes para não pagar juros ou multas desnecessárias!
+                Você tem <strong>{displayAmount(overdueExpenses.reduce((s, e) => s + e.amount, 0))}</strong> em atraso. Quite o quanto antes para não pagar juros ou multas desnecessárias!
               </p>
               <div className="flex flex-wrap items-center gap-3 mt-3">
                 {onFilterPending && (
@@ -205,7 +213,7 @@ export const FintechAiInsightCard: React.FC<FintechAiInsightCardProps> = ({
                 Parabéns! Todas as contas do mês quitadas! 🎉
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed font-medium">
-                Você liquidou todas as despesas deste mês ({formatBRL(paidTotal)}). Limite restaurado, mente tranquila e zero juros!
+                Você liquidou todas as despesas deste mês ({displayAmount(paidTotal)}). Limite restaurado, mente tranquila e zero juros!
               </p>
             </div>
           );
@@ -237,7 +245,7 @@ export const FintechAiInsightCard: React.FC<FintechAiInsightCardProps> = ({
 
               <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed font-medium">
                 Você tem <strong>{pendingExpenses.length} conta{pendingExpenses.length > 1 ? 's' : ''}</strong> somando{' '}
-                <strong className="text-[#6332ec]">{formatBRL(pendingTotal)}</strong> para pagar neste mês.
+                <strong className="text-[#6332ec]">{displayAmount(pendingTotal)}</strong> para pagar neste mês.
                 {dueTodayExpenses.length > 0 && (
                   <span className="text-amber-700 font-bold block mt-0.5">
                     ⚡ {dueTodayExpenses.length} conta{dueTodayExpenses.length > 1 ? 's vencem' : ' vence'} hoje!
@@ -277,10 +285,10 @@ export const FintechAiInsightCard: React.FC<FintechAiInsightCardProps> = ({
             </h3>
             <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed font-medium">
               {installmentCount > 0
-                ? `${installmentCount} parcela${installmentCount > 1 ? 's somam' : ' soma'} ${formatBRL(
+                ? `${installmentCount} parcela${installmentCount > 1 ? 's somam' : ' soma'} ${displayAmount(
                     pendingTotal
-                  )} neste mês. Você tem ${formatBRL(pendingTotal)} a pagar e nenhuma despesa vencida.`
-                : `Você tem ${pendingExpenses.length} conta${pendingExpenses.length > 1 ? 's' : ''} somando ${formatBRL(
+                  )} neste mês. Você tem ${displayAmount(pendingTotal)} a pagar e nenhuma despesa vencida.`
+                : `Você tem ${pendingExpenses.length} conta${pendingExpenses.length > 1 ? 's' : ''} somando ${displayAmount(
                     pendingTotal
                   )} a pagar neste mês e nenhuma despesa vencida.`}
             </p>
@@ -319,15 +327,15 @@ export const FintechAiInsightCard: React.FC<FintechAiInsightCardProps> = ({
               Ritmo de Pagamentos & Economia 💡
             </h3>
             <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed font-medium">
-              Você já quitou <strong className="text-emerald-600">{formatBRL(paidTotal)}</strong> ({percentPaid}% do total).
+              Você já quitou <strong className="text-emerald-600">{displayAmount(paidTotal)}</strong> ({percentPaid}% do total).
               {pendingTotal > 0 ? (
-                <> Faltam <strong>{formatBRL(pendingTotal)}</strong> para zerar suas pendências.</>
+                <> Faltam <strong>{displayAmount(pendingTotal)}</strong> para zerar suas pendências.</>
               ) : (
                 <> Todas as contas foram liquidadas com sucesso!</>
               )}
               {nextPendingBill && (
                 <span className="block mt-1 text-slate-700">
-                  📌 Próximo vencimento: <strong>{nextPendingBill.description}</strong> ({formatBRL(nextPendingBill.amount)}) em {formatISODateToBR(nextPendingBill.dueDate)}.
+                  📌 Próximo vencimento: <strong>{nextPendingBill.description}</strong> ({displayAmount(nextPendingBill.amount)}) em {formatISODateToBR(nextPendingBill.dueDate)}.
                 </span>
               )}
             </p>
@@ -409,8 +417,23 @@ export const FintechAiInsightCard: React.FC<FintechAiInsightCardProps> = ({
           )}
         </div>
 
-        {/* Carousel Switcher: Left Arrow, Clickable "X de 3", Right Arrow, and Dots */}
-        <div className="flex items-center gap-1">
+        {/* Carousel Switcher: Eye Toggle, Left Arrow, Clickable "X de 3", Right Arrow, and Dots */}
+        <div className="flex items-center gap-1.5">
+          {onToggleHideValues && (
+            <button
+              type="button"
+              onClick={onToggleHideValues}
+              className={`p-1 rounded-lg border text-xs font-semibold flex items-center transition-all cursor-pointer ${
+                hideValues
+                  ? 'bg-purple-100 border-purple-300 text-[#6332ec]'
+                  : 'bg-slate-50 border-slate-200 text-slate-500 hover:text-[#6332ec] hover:border-purple-300'
+              }`}
+              title={hideValues ? 'Mostrar valores' : 'Ocultar valores (olhinho)'}
+            >
+              {hideValues ? <EyeOff className="w-3.5 h-3.5 text-[#6332ec]" /> : <Eye className="w-3.5 h-3.5" />}
+            </button>
+          )}
+
           <button
             type="button"
             onClick={handlePrev}

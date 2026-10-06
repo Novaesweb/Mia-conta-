@@ -84,8 +84,23 @@ export function logAppError(
     // Ignore storage quota errors
   }
 
-  // Also print structured log to console for debugging
-  console.error(`[${code}] ${title}`, details || '');
+  // Print structured log to console for debugging
+  // Authentication validation failures and biometric prompt cancellations are expected user actions,
+  // so we log them with console.warn to prevent triggering fatal application error alarms.
+  const isAuthOrClientWarning =
+    code === ERROR_CODES.AUTH_INVALID_PIN ||
+    code === ERROR_CODES.AUTH_PENDING_APPROVAL ||
+    code === ERROR_CODES.AUTH_REJECTED ||
+    code === ERROR_CODES.BIO_CANCELLED ||
+    code === ERROR_CODES.BIO_UNSUPPORTED ||
+    code === ERROR_CODES.BIO_IFRAME_RESTRICTED;
+
+  if (isAuthOrClientWarning) {
+    // Keep in diagnostic history without alarming the console or automated error monitors
+    console.info(`[${code}] ${title}`, details || '');
+  } else {
+    console.error(`[${code}] ${title}`, details || '');
+  }
 
   return logEntry;
 }

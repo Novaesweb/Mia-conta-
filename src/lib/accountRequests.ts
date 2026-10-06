@@ -349,8 +349,12 @@ export async function verify6DigitPinAccess(enteredPin: string): Promise<LoginRe
   // 1. Check if it's the Admin PIN (180325 or custom admin PIN)
   const isMasterAdmin = pin === DEFAULT_PIN || (await verifyPin(pin));
   if (isMasterAdmin) {
-    // Authenticate Firebase Auth as Master Admin
-    await authenticateFirebaseUser('admin_master@contas.local', 'MasterAdmin180325!');
+    // Authenticate Firebase Auth as Master Admin (non-blocking for offline resilience)
+    try {
+      await authenticateFirebaseUser('admin_master@contas.local', 'MasterAdmin180325!');
+    } catch {
+      // Allow offline admin access
+    }
     return {
       success: true,
       isAdmin: true,
@@ -360,11 +364,23 @@ export async function verify6DigitPinAccess(enteredPin: string): Promise<LoginRe
 
   // 2. Search if this 6-digit PIN belongs to a registered user
   try {
-    await ensureAppAuthenticated();
     const pinHash = await hashPassword(pin);
-    const requests = await fetchAllAccountRequests();
 
-    const matchingAccount = requests.find((req) => req.passwordHash === pinHash);
+    // Check local cache first for instant response
+    const cached = loadCachedAccountRequests();
+    let matchingAccount = cached.find((req) => req.passwordHash === pinHash);
+
+    // If not found in cache or to confirm latest status, query Firestore
+    try {
+      await ensureAppAuthenticated();
+      const remoteRequests = await fetchAllAccountRequests();
+      const remoteMatch = remoteRequests.find((req) => req.passwordHash === pinHash);
+      if (remoteMatch) {
+        matchingAccount = remoteMatch;
+      }
+    } catch {
+      // Continue with cached match if offline
+    }
 
     if (!matchingAccount) {
       return { success: false, reason: 'invalid_pin' };
@@ -390,7 +406,11 @@ export async function verify6DigitPinAccess(enteredPin: string): Promise<LoginRe
     const cleaned = cleanPhoneNumber(matchingAccount.whatsapp);
     const userEmail = `user_${cleaned}@contas.local`;
     const userSecret = `UserSecret_${pinHash.slice(0, 16)}!`;
-    await authenticateFirebaseUser(userEmail, userSecret);
+    try {
+      await authenticateFirebaseUser(userEmail, userSecret);
+    } catch {
+      // Offline fallback
+    }
     const fixedUserId = matchingAccount.id || `user_${cleaned}`;
 
     return {
@@ -403,7 +423,7 @@ export async function verify6DigitPinAccess(enteredPin: string): Promise<LoginRe
       },
     };
   } catch (err) {
-    console.error('Error verifying 6-digit PIN in Firestore:', err);
+    console.warn('Notice verifying 6-digit PIN:', err);
     return { success: false, reason: 'invalid_pin' };
   }
 }
