@@ -29,6 +29,17 @@ export interface InstallmentDetails {
   totalPurchaseAmount: number; // total amount of the entire purchase
 }
 
+export interface ExpenseUpdateOptions {
+  updateAllInstallments?: boolean;
+  newTotalInstallments?: number;
+  newCurrentInstallment?: number;
+  newInstallmentAmount?: number;
+  newTotalAmount?: number;
+  convertToInstallment?: boolean;
+  convertToSingle?: boolean;
+  deleteRemainingInstallmentsOnSingle?: boolean;
+}
+
 export interface RecurringDetails {
   recurringTemplateId: string;
   isAutomatic: boolean;

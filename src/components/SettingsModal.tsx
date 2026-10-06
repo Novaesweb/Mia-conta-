@@ -36,6 +36,8 @@ import {
   notifyFunnyOrMotivationalPhrase,
   sendBrowserNotification,
   playNotificationSound,
+  notifyMorningReminder,
+  scheduleLockScreenTest,
 } from '../lib/notifications';
 import toast from 'react-hot-toast';
 
@@ -126,6 +128,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleTestPhrase = () => {
     const text = notifyFunnyOrMotivationalPhrase();
     toast(text, { icon: '😂' });
+  };
+
+  const handleTestMorning = () => {
+    notifyMorningReminder(2, 340);
+    toast.success('Notificação de Bom Dia enviada com áudio e vibração!', { icon: '☀️' });
+  };
+
+  const handleTestLockScreen = async () => {
+    toast('Bloqueie a tela do seu celular AGORA! A notificação chegará em 5 segundos...', {
+      icon: '📲',
+      duration: 6000,
+    });
+    await scheduleLockScreenTest(5);
+  };
+
+  const handleTestSound = () => {
+    playNotificationSound('morning');
+    toast.success('Áudio de notificação reproduzido!', { icon: '🎵' });
   };
 
   const { isInstalled, isInstallable } = usePWAInstall();
@@ -321,20 +341,40 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="grid grid-cols-2 gap-2 pt-1">
               <button
                 type="button"
-                onClick={handleTest3Days}
-                className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition-all"
+                onClick={handleTestMorning}
+                className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-purple-500/30 text-[11px] font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                title="Testar notificação de Bom Dia com áudio"
               >
-                <Clock className="w-3.5 h-3.5 text-amber-400" />
-                <span>Testar Aviso 3 Dias</span>
+                <span>☀️</span>
+                <span>Testar Bom Dia</span>
               </button>
 
               <button
                 type="button"
-                onClick={handleTestPhrase}
-                className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition-all"
+                onClick={handleTestLockScreen}
+                className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-purple-300 border border-purple-500/30 text-[11px] font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                title="Testar notificação na tela bloqueada do celular (dispara em 5s)"
               >
-                <Smile className="w-3.5 h-3.5 text-purple-400" />
-                <span>Testar Frase do Dia</span>
+                <span>📲</span>
+                <span>Tela Bloqueada (5s)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleTestSound}
+                className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+              >
+                <span>🔊</span>
+                <span>Ouvir Som</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleTest3Days}
+                className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+              >
+                <Clock className="w-3.5 h-3.5 text-amber-400" />
+                <span>Testar Aviso 3 Dias</span>
               </button>
             </div>
           </div>

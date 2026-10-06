@@ -257,11 +257,13 @@ export async function saveSettingsToFirestore(
   }
 }
 
-// Bulk update multiple expenses
+// Bulk update multiple expenses (and optionally clean up deleted items)
 export async function batchUpdateExpensesInFirestore(
   userId: string,
   updatedExpenses: Expense[],
-  updatedGroups?: InstallmentGroup[]
+  updatedGroups?: InstallmentGroup[],
+  deletedExpenseIds?: string[],
+  deletedGroupIds?: string[]
 ): Promise<void> {
   const safeUid = getSafeUid(userId);
   const basePath = `users/${safeUid}`;
@@ -273,10 +275,24 @@ export async function batchUpdateExpensesInFirestore(
       batch.set(expRef, cleanObject({ ...exp, userId: safeUid }));
     }
 
+    if (deletedExpenseIds && deletedExpenseIds.length > 0) {
+      for (const expId of deletedExpenseIds) {
+        const expRef = doc(db, 'users', safeUid, 'expenses', expId);
+        batch.delete(expRef);
+      }
+    }
+
     if (updatedGroups && updatedGroups.length > 0) {
       for (const grp of updatedGroups) {
         const grpRef = doc(db, 'users', safeUid, 'installmentGroups', grp.id);
         batch.set(grpRef, cleanObject({ ...grp, userId: safeUid }));
+      }
+    }
+
+    if (deletedGroupIds && deletedGroupIds.length > 0) {
+      for (const grpId of deletedGroupIds) {
+        const grpRef = doc(db, 'users', safeUid, 'installmentGroups', grpId);
+        batch.delete(grpRef);
       }
     }
 

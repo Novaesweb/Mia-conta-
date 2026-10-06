@@ -307,8 +307,12 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
                     {/* Progress Indicator PARCELA ATUAL / TOTAL DE PARCELAS */}
                     {progress.isInstallment && (
                       <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-purple-50 text-[#6332ec] border border-purple-200/80 text-[11px] font-black tracking-wide font-mono">
-                          {progress.progressText}
+                        <span
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-purple-50 text-[#6332ec] border border-purple-200/80 text-[11px] font-black tracking-wide font-mono"
+                          title="Toque para editar o número ou total de parcelas"
+                        >
+                          <span>{progress.progressText}</span>
+                          <span className="text-[9px] font-medium opacity-75">parcelas</span>
                         </span>
                         {progress.isFullyPaid && (
                           <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md border border-emerald-200">

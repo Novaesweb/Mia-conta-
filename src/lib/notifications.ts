@@ -78,14 +78,69 @@ export function syncUpcomingBillsToServiceWorker(expenses: Expense[]) {
     .catch(() => {});
 }
 
-// Generate pleasant synthesized Web Audio chime (no external MP3 needed)
-export function playNotificationSound(type: 'success' | 'alert' = 'success') {
-  try {
-    const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioContextClass) return;
-    const ctx = new AudioContextClass();
+// Global AudioContext holder with auto-unlocking on first interaction
+let sharedAudioContext: AudioContext | null = null;
 
-    if (type === 'success') {
+function getOrCreateAudioContext(): AudioContext | null {
+  try {
+    const AudioContextClass =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass) return null;
+    if (!sharedAudioContext || sharedAudioContext.state === 'closed') {
+      sharedAudioContext = new AudioContextClass();
+    }
+    if (sharedAudioContext.state === 'suspended') {
+      sharedAudioContext.resume().catch(() => {});
+    }
+    return sharedAudioContext;
+  } catch {
+    return null;
+  }
+}
+
+// Automatically listen for first user click/touch to unlock Web Audio for mobile browsers
+if (typeof window !== 'undefined') {
+  const unlockAudio = () => {
+    const ctx = getOrCreateAudioContext();
+    if (ctx && ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+  };
+  window.addEventListener('click', unlockAudio, { passive: true });
+  window.addEventListener('touchstart', unlockAudio, { passive: true });
+  window.addEventListener('keydown', unlockAudio, { passive: true });
+}
+
+// Generate pleasant synthesized Web Audio chime with support for morning melody
+export function playNotificationSound(type: 'success' | 'alert' | 'morning' = 'success') {
+  try {
+    const ctx = getOrCreateAudioContext();
+    if (!ctx) return;
+
+    if (type === 'morning') {
+      // 4-Note Ascending Morning Sun Chime (C5 -> E5 -> G5 -> C6)
+      const notes = [523.25, 659.25, 783.99, 1046.50];
+      const start = ctx.currentTime;
+
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, start + idx * 0.1);
+
+        gain.gain.setValueAtTime(0.001, start + idx * 0.1);
+        gain.gain.exponentialRampToValueAtTime(0.18, start + idx * 0.1 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + idx * 0.1 + 0.35);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(start + idx * 0.1);
+        osc.stop(start + idx * 0.1 + 0.38);
+      });
+    } else if (type === 'success') {
       // High-pitched pleasant dual chime
       const osc1 = ctx.createOscillator();
       const osc2 = ctx.createOscillator();
@@ -145,11 +200,11 @@ export async function requestBrowserNotificationPermission(): Promise<Notificati
     localStorage.setItem(NOTIFICATION_PERMISSION_REQUESTED_KEY, 'true');
     if (permission === 'granted') {
       const phrase = getRandomPhrase();
+      playNotificationSound('morning');
       sendBrowserNotification('🔔 Notificações Ativadas com Sucesso!', {
-        body: `Você receberá avisos 3 dias antes de qualquer conta vencer e a cada dívida quitada!\n"${phrase.text}"`,
+        body: `Você receberá o Bom Dia diário, avisos 3 dias antes de vencer e confirmações com a tela bloqueada!\n"${phrase.text}"`,
         tag: 'welcome-notification',
       });
-      playNotificationSound('success');
     }
     return permission;
   } catch {
@@ -169,38 +224,80 @@ export function getNotificationPermissionStatus(): NotificationPermission | 'uns
   return Notification.permission;
 }
 
-// Send a System Browser Notification (via ServiceWorker when available so it works in background)
-export function sendBrowserNotification(title: string, options?: NotificationOptions): void {
+export interface ExtendedNotificationOptions extends NotificationOptions {
+  vibrate?: number[];
+  renotify?: boolean;
+  requireInteraction?: boolean;
+  silent?: boolean;
+}
+
+// Send a System Browser Notification (via ServiceWorker when available so it works with locked screen)
+export function sendBrowserNotification(title: string, options?: ExtendedNotificationOptions): void {
   if (typeof window === 'undefined' || !('Notification' in window)) return;
 
   if (Notification.permission === 'granted') {
-    const notificationOptions: NotificationOptions = {
-      icon: '/app-logo.jpg',
-      badge: '/app-logo.jpg',
+    const notificationOptions: ExtendedNotificationOptions = {
+      icon: '/pwa-192x192.png',
+      badge: '/pwa-192x192.png',
+      vibrate: [300, 100, 300, 100, 300], // Vibration pattern on mobile
+      requireInteraction: true,           // Keeps notification visible on mobile lock screen
+      renotify: true,
+      silent: false,
       ...options,
     };
 
-    // If Service Worker is ready, use it so notification works even when tab is backgrounded
+    // If Service Worker is ready, use it so notification works even when phone is locked
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.ready
         .then((reg) => {
-          reg.showNotification(title, notificationOptions);
+          reg.showNotification(title, notificationOptions as NotificationOptions);
         })
         .catch(() => {
           try {
-            new Notification(title, notificationOptions);
+            new Notification(title, notificationOptions as NotificationOptions);
           } catch {
             // Ignore
           }
         });
     } else {
       try {
-        new Notification(title, notificationOptions);
+        new Notification(title, notificationOptions as NotificationOptions);
       } catch {
         // Ignore
       }
     }
   }
+}
+
+// Schedule a 5-second test notification so the user can lock their phone screen and test!
+export function scheduleLockScreenTest(delaySeconds: number = 5): Promise<void> {
+  return new Promise((resolve) => {
+    // 1. Tell the service worker to schedule the notification from the background thread
+    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.ready
+        .then((reg) => {
+          if (reg.active) {
+            reg.active.postMessage({
+              type: 'SCHEDULE_LOCK_SCREEN_TEST',
+              delayMs: delaySeconds * 1000,
+            });
+          }
+        })
+        .catch(() => {});
+    }
+
+    // 2. Also schedule client fallback with audio
+    setTimeout(() => {
+      playNotificationSound('morning');
+      sendBrowserNotification('☀️ Bom Dia! (Teste de Tela Bloqueada)', {
+        body: '☕ Sua notificação com som e vibração está funcionando perfeitamente mesmo com a tela bloqueada!',
+        tag: 'lockscreen-test',
+        requireInteraction: true,
+        vibrate: [400, 150, 400, 150, 400],
+      });
+      resolve();
+    }, delaySeconds * 1000);
+  });
 }
 
 // Get a random phrase from the 90+ list
@@ -348,19 +445,23 @@ export function getRandomMorningPhrase(): string {
 // 7. Send a cheerful morning notification with bill reminder
 export function notifyMorningReminder(pendingCount?: number, pendingTotal?: number): string {
   const phrase = getRandomMorningPhrase();
-  playNotificationSound('success');
+  playNotificationSound('morning');
 
-  let title = '☀️ Bom Dia! Lembrete do PingDin';
+  let title = '☀️ Bom Dia! Lembrete do Contas em Dia';
   let body = phrase;
 
   if (pendingCount && pendingCount > 0 && pendingTotal) {
-    title = `☀️ Bom Dia! Você tem ${pendingCount} conta${pendingCount > 1 ? 's' : ''} para pagar`;
-    body = `${phrase}\nVocê tem ${formatBRL(pendingTotal)} pendente${pendingCount > 1 ? 's' : ''} no mês. Toque para conferir!`;
+    title = `☀️ Bom Dia! Você tem ${pendingCount} conta${pendingCount > 1 ? 's' : ''} a pagar`;
+    body = `${phrase}\nTotal a pagar no mês: ${formatBRL(pendingTotal)}. Toque para conferir!`;
   }
 
+  const todayKey = new Date().toISOString().slice(0, 10);
   sendBrowserNotification(title, {
     body,
-    tag: `morning-reminder-${Date.now()}`,
+    tag: `morning-reminder-${todayKey}`,
+    requireInteraction: true,
+    renotify: true,
+    vibrate: [300, 100, 300, 100, 300],
   });
 
   return phrase;

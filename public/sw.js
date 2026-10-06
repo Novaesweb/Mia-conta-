@@ -1,8 +1,22 @@
-// Contas em Dia Service Worker - Background Notifications & PWA
-const CACHE_NAME = 'contas-em-dia-v2';
+// Contas em Dia Service Worker - Background Notifications & Lock Screen Alerts
+const CACHE_NAME = 'contas-em-dia-v3';
 const DB_NAME = 'contas_em_dia_bg_db';
 const DB_VERSION = 1;
 const STORE_NAME = 'pending_bills';
+
+// 20 Morning reminder phrases for background lock screen delivery
+const SW_MORNING_PHRASES = [
+  '☕ Bom dia! Café tomado e contas organizadas: comece o dia no controle total!',
+  '☀️ Bom dia! Mais um dia para vencer suas metas financeiras com o Contas em Dia!',
+  '🌅 Bom dia! Nada melhor do que começar a manhã com a tranquilidade de quem planeja!',
+  '🥐 Bom dia! Pão quente na mesa e boletos em dia: a verdadeira definição de paz!',
+  '✨ Bom dia! Dê uma olhadinha nas contas do dia e liquide tudo com tranquilidade!',
+  '🌤️ Bom dia! Acordou disposto? Aproveite a energia para zerar as pendências de hoje!',
+  '🚀 Bom dia! Quem organiza as finanças cedo não passa aperto no fim do mês!',
+  '🌞 Bom dia! Mais um dia novinho em folha para mostrar quem manda no seu dinheiro!',
+  '💪 Bom dia! Respire fundo, foco na disciplina e um ótimo dia produtivo!',
+  '🌻 Bom dia! Que o seu dia seja leve, produtivo e com todas as contas no verde!',
+];
 
 // Helper to open IndexedDB in Service Worker
 function openBillsDB() {
@@ -83,7 +97,49 @@ function formatMoney(amount) {
   }
 }
 
-// Background check for upcoming due bills (even when app is closed)
+// Morning greeting check even when app is closed / screen is locked
+let lastMorningNotifiedDate = '';
+async function checkMorningGreetingInBackground() {
+  const now = new Date();
+  const hour = now.getHours();
+  const todayKey = now.toISOString().slice(0, 10);
+
+  // Only trigger in the morning between 6:00 and 11:30
+  if (hour < 6 || hour >= 12) return;
+  if (lastMorningNotifiedDate === todayKey) return;
+
+  const bills = await getBillsFromDB();
+  const pending = bills.filter((b) => b.status === 'pending');
+  const pendingCount = pending.length;
+  const pendingTotal = pending.reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
+
+  const phraseIndex = Math.floor(Math.random() * SW_MORNING_PHRASES.length);
+  const phrase = SW_MORNING_PHRASES[phraseIndex];
+
+  let title = '☀️ Bom Dia! Lembrete do Contas em Dia';
+  let body = phrase;
+
+  if (pendingCount > 0) {
+    title = `☀️ Bom Dia! Você tem ${pendingCount} conta${pendingCount > 1 ? 's' : ''} a pagar`;
+    body = `${phrase}\nTotal pendente: ${formatMoney(pendingTotal)}. Toque para conferir!`;
+  }
+
+  lastMorningNotifiedDate = todayKey;
+
+  await self.registration.showNotification(title, {
+    body,
+    icon: '/pwa-192x192.png',
+    badge: '/pwa-192x192.png',
+    tag: `morning-reminder-${todayKey}`,
+    renotify: true,
+    requireInteraction: true, // Crucial: Keeps notification persistent on phone lock screen!
+    silent: false,
+    vibrate: [300, 100, 300, 100, 300], // Vibration pattern on mobile lock screen
+    data: { url: '/', type: 'morning-reminder' },
+  });
+}
+
+// Background check for upcoming due bills (even when screen is locked)
 async function checkDueBillsInBackground() {
   const bills = await getBillsFromDB();
   if (!bills || bills.length === 0) return;
@@ -94,15 +150,34 @@ async function checkDueBillsInBackground() {
     if (bill.status === 'paid') continue;
     const days = calculateDaysUntil(bill.dueDate);
 
-    // If exactly 3 days away, notify!
+    // If exactly 3 days away, notify on lock screen!
     if (days === 3) {
       const tag = `due-3days-${bill.id}-${todayKey}`;
       await self.registration.showNotification(`⏰ Falta 3 dias para vencer: ${bill.description}`, {
-        body: `A conta "${bill.description}" no valor de ${formatMoney(bill.amount)} vence em 3 dias (${formatDateBR(bill.dueDate)}). Toque para abrir o app!`,
-        icon: '/app-logo.jpg',
-        badge: '/app-logo.jpg',
+        body: `A conta "${bill.description}" no valor de ${formatMoney(bill.amount)} vence em 3 dias (${formatDateBR(bill.dueDate)}). Toque para abrir!`,
+        icon: '/pwa-192x192.png',
+        badge: '/pwa-192x192.png',
         tag: tag,
-        vibrate: [200, 100, 200],
+        renotify: true,
+        requireInteraction: true,
+        silent: false,
+        vibrate: [300, 100, 300, 100, 300],
+        data: { url: '/', billId: bill.id },
+      });
+    }
+
+    // If due today (0 days)
+    if (days === 0) {
+      const tag = `due-today-${bill.id}-${todayKey}`;
+      await self.registration.showNotification(`⚠️ VENCE HOJE: ${bill.description}`, {
+        body: `Atenção: A conta "${bill.description}" de ${formatMoney(bill.amount)} vence hoje (${formatDateBR(bill.dueDate)})!`,
+        icon: '/pwa-192x192.png',
+        badge: '/pwa-192x192.png',
+        tag: tag,
+        renotify: true,
+        requireInteraction: true,
+        silent: false,
+        vibrate: [400, 150, 400],
         data: { url: '/', billId: bill.id },
       });
     }
@@ -117,23 +192,39 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     Promise.all([
       self.clients.claim(),
-      // Initial check on activation
       checkDueBillsInBackground(),
+      checkMorningGreetingInBackground(),
     ])
   );
+
+  // Set recurring background check interval in Service Worker
+  setInterval(() => {
+    checkDueBillsInBackground();
+    checkMorningGreetingInBackground();
+  }, 30 * 60 * 1000); // Every 30 minutes
 });
 
-// Periodic Sync (Runs periodically in background on Chromium / Android PWA even when closed)
+// Periodic Sync (Runs periodically in background on Chromium / Android PWA even when phone is locked)
 self.addEventListener('periodicsync', (event) => {
-  if (event.tag === 'check-due-bills') {
-    event.waitUntil(checkDueBillsInBackground());
+  if (event.tag === 'check-due-bills' || event.tag === 'morning-reminder') {
+    event.waitUntil(
+      Promise.all([
+        checkDueBillsInBackground(),
+        checkMorningGreetingInBackground(),
+      ])
+    );
   }
 });
 
 // Background Sync (Runs when connection is restored or on background wake)
 self.addEventListener('sync', (event) => {
-  if (event.tag === 'check-due-bills-sync') {
-    event.waitUntil(checkDueBillsInBackground());
+  if (event.tag === 'check-due-bills-sync' || event.tag === 'morning-sync') {
+    event.waitUntil(
+      Promise.all([
+        checkDueBillsInBackground(),
+        checkMorningGreetingInBackground(),
+      ])
+    );
   }
 });
 
@@ -145,9 +236,12 @@ self.addEventListener('push', (event) => {
       const title = data.title || '🔔 Contas em Dia';
       const options = {
         body: data.body || 'Você tem notificações pendentes em suas contas.',
-        icon: data.icon || '/app-logo.jpg',
-        badge: '/app-logo.jpg',
-        vibrate: [200, 100, 200],
+        icon: '/pwa-192x192.png',
+        badge: '/pwa-192x192.png',
+        vibrate: [300, 100, 300, 100, 300],
+        requireInteraction: true,
+        renotify: true,
+        silent: false,
         data: data.url || '/',
         tag: data.tag || `push-${Date.now()}`,
       };
@@ -156,8 +250,11 @@ self.addEventListener('push', (event) => {
       const title = '🔔 Contas em Dia';
       const options = {
         body: event.data.text(),
-        icon: '/app-logo.jpg',
-        badge: '/app-logo.jpg',
+        icon: '/pwa-192x192.png',
+        badge: '/pwa-192x192.png',
+        vibrate: [300, 100, 300, 100, 300],
+        requireInteraction: true,
+        silent: false,
       };
       event.waitUntil(self.registration.showNotification(title, options));
     }
@@ -188,8 +285,12 @@ self.addEventListener('message', (event) => {
   if (event.data.type === 'SHOW_NOTIFICATION') {
     const { title, options } = event.data;
     self.registration.showNotification(title, {
-      icon: '/app-logo.jpg',
-      badge: '/app-logo.jpg',
+      icon: '/pwa-192x192.png',
+      badge: '/pwa-192x192.png',
+      vibrate: [300, 100, 300, 100, 300],
+      requireInteraction: true,
+      renotify: true,
+      silent: false,
       ...options,
     });
   } else if (event.data.type === 'SYNC_PENDING_BILLS') {
@@ -200,5 +301,21 @@ self.addEventListener('message', (event) => {
     }
   } else if (event.data.type === 'CHECK_DUE_BILLS_NOW') {
     checkDueBillsInBackground();
+    checkMorningGreetingInBackground();
+  } else if (event.data.type === 'SCHEDULE_LOCK_SCREEN_TEST') {
+    const delay = event.data.delayMs || 5000;
+    setTimeout(async () => {
+      await self.registration.showNotification('☀️ Bom Dia! (Teste de Tela Bloqueada)', {
+        body: '☕ Sua notificação com som e vibração está funcionando perfeitamente mesmo com a tela bloqueada!',
+        icon: '/pwa-192x192.png',
+        badge: '/pwa-192x192.png',
+        tag: 'lockscreen-test',
+        renotify: true,
+        requireInteraction: true,
+        silent: false,
+        vibrate: [400, 150, 400, 150, 400],
+        data: { url: '/', test: true },
+      });
+    }, delay);
   }
 });
