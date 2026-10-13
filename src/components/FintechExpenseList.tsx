@@ -406,13 +406,9 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        if (window.confirm(`Deseja realmente excluir a conta "${progress.cleanTitle}" de ${formatBRL(exp.amount)}?`)) {
-                          onDelete(exp.id);
-                        }
-                      }}
+                      onClick={() => onDelete(exp.id)}
                       className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 active:scale-90 transition-all cursor-pointer"
-                      title="Excluir esta dívida"
+                      title={exp.type === 'installment' ? 'Excluir esta parcela' : 'Excluir esta dívida'}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

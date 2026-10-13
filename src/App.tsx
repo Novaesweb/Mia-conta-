@@ -79,6 +79,7 @@ import { ApprovalPanelModal } from './components/ApprovalPanelModal';
 import { DueRemindersModal } from './components/DueRemindersModal';
 import { PWAInstallModal } from './components/PWAInstallModal';
 import { WhatsNewModal, WHATS_NEW_STORAGE_KEY } from './components/WhatsNewModal';
+import { DeleteInstallmentConfirmModal } from './components/DeleteInstallmentConfirmModal';
 import { NotificationPermissionPrompt } from './components/NotificationPermissionPrompt';
 import { usePWAInstall } from './lib/usePWAInstall';
 import {
@@ -140,6 +141,7 @@ export default function App() {
   // Modals
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [deletingExpense, setDeletingExpense] = useState<Expense | null>(null);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
 
   // What's New Updates Modal (Shows once automatically on entry, never again once dismissed)
@@ -777,38 +779,96 @@ export default function App() {
     toast.success(result.message || 'Dívida atualizada com sucesso!');
   };
 
-  // 7. Delete Expense
+  // 7. Request Delete Expense (Opens dedicated confirmation modal)
   const handleDeleteExpense = (id: string) => {
     const target = expenses.find((e) => e.id === id);
-    const updated = expenses.filter((e) => e.id !== id);
+    if (!target) return;
+    setDeletingExpense(target);
+  };
+
+  // 7A. Delete ONLY this month's installment (Keeps all other months intact)
+  const handleDeleteOnlyThisMonth = (expenseId: string) => {
+    const target = expenses.find((e) => e.id === expenseId);
+    if (!target) return;
+
+    const updated = expenses.filter((e) => e.id !== expenseId);
     setExpenses(updated);
     saveExpenses(updated, activeUserId);
 
-    let updatedGroup: InstallmentGroup | undefined;
-    if (target?.type === 'installment' && target.installmentDetails?.installmentId) {
-      const gId = target.installmentDetails.installmentId;
-      const gExpenses = updated.filter(
+    const gId = target.installmentDetails?.installmentId;
+    if (gId) {
+      const remainingSisterExpenses = updated.filter(
         (e) => e.type === 'installment' && e.installmentDetails?.installmentId === gId
       );
-      const paidCount = gExpenses.filter((e) => e.status === 'paid').length;
-      const updatedGroups = installmentGroups.map((g) => {
-        if (g.id === gId) {
-          const ug = { ...g, userId: activeUserId, paidInstallments: paidCount };
-          updatedGroup = ug;
-          return ug;
+
+      if (remainingSisterExpenses.length === 0) {
+        // No remaining installments in this group! Clean up group completely to avoid orphan records
+        const updatedGroups = installmentGroups.filter((g) => g.id !== gId);
+        setInstallmentGroups(updatedGroups);
+        saveInstallments(updatedGroups, activeUserId);
+        deleteInstallmentGroupFromFirestore(activeUserId, gId, [expenseId]);
+      } else {
+        // Recalculate group paid installments with remaining expenses
+        const paidCount = remainingSisterExpenses.filter((e) => e.status === 'paid').length;
+        let updatedGroup: InstallmentGroup | undefined;
+        const updatedGroups = installmentGroups.map((g) => {
+          if (g.id === gId) {
+            const ug = {
+              ...g,
+              userId: activeUserId,
+              paidInstallments: paidCount,
+              status: (paidCount >= g.totalInstallments ? 'completed' : 'active') as 'completed' | 'active',
+            };
+            updatedGroup = ug;
+            return ug;
+          }
+          return g;
+        });
+        setInstallmentGroups(updatedGroups);
+        saveInstallments(updatedGroups, activeUserId);
+
+        deleteExpenseFromFirestore(activeUserId, expenseId);
+        if (updatedGroup) {
+          batchUpdateExpensesInFirestore(activeUserId, [], [updatedGroup]);
         }
-        return g;
-      });
-      setInstallmentGroups(updatedGroups);
-      saveInstallments(updatedGroups, activeUserId);
+      }
+    } else {
+      deleteExpenseFromFirestore(activeUserId, expenseId);
     }
 
-    deleteExpenseFromFirestore(activeUserId, id);
-    if (updatedGroup) {
-      batchUpdateExpensesInFirestore(activeUserId, [], [updatedGroup]);
-    }
+    toast.success('Parcela deste mês excluída com sucesso.');
+  };
 
-    toast.success('Despesa excluída.');
+  // 7B. Delete ALL installments in the group permanently (past, current and future months)
+  const handleDeleteAllInstallments = (
+    groupId: string,
+    associatedExpenseIds: string[]
+  ) => {
+    const idSet = new Set(associatedExpenseIds);
+    const updatedExpenses = expenses.filter(
+      (e) =>
+        !idSet.has(e.id) &&
+        !(e.type === 'installment' && e.installmentDetails?.installmentId === groupId)
+    );
+    const updatedGroups = installmentGroups.filter((g) => g.id !== groupId);
+
+    setExpenses(updatedExpenses);
+    setInstallmentGroups(updatedGroups);
+    saveExpenses(updatedExpenses, activeUserId);
+    saveInstallments(updatedGroups, activeUserId);
+
+    deleteInstallmentGroupFromFirestore(activeUserId, groupId, associatedExpenseIds);
+
+    toast.success('Parcelamento e todas as parcelas foram excluídos permanentemente.');
+  };
+
+  // 7C. Delete Regular Single Expense
+  const handleDeleteSingleExpense = (expenseId: string) => {
+    const updated = expenses.filter((e) => e.id !== expenseId);
+    setExpenses(updated);
+    saveExpenses(updated, activeUserId);
+    deleteExpenseFromFirestore(activeUserId, expenseId);
+    toast.success('Despesa excluída com sucesso.');
   };
 
   // 8. Advance Single Next Installment in Group
@@ -1271,6 +1331,18 @@ export default function App() {
           <PWAInstallModal
             isOpen={isPWAInstallModalOpen}
             onClose={() => setIsPWAInstallModalOpen(false)}
+          />
+
+          {/* Modal de Confirmação e Escolha de Exclusão de Parcelas */}
+          <DeleteInstallmentConfirmModal
+            isOpen={Boolean(deletingExpense)}
+            onClose={() => setDeletingExpense(null)}
+            expense={deletingExpense}
+            allExpenses={expenses}
+            installmentGroups={installmentGroups}
+            onDeleteOnlyThisMonth={handleDeleteOnlyThisMonth}
+            onDeleteAllInstallments={handleDeleteAllInstallments}
+            onDeleteSingleExpense={handleDeleteSingleExpense}
           />
         </>
       )}

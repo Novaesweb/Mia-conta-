@@ -583,6 +583,63 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
 
         {/* Scrollable Form Body */}
         <form onSubmit={handleSubmit} className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
+          {/* SELEÇÃO DO ESCOPO DE EDIÇÃO DE PARCELA */}
+          {editingExpense && (editingExpense.type === 'installment' || Boolean(editingExpense.installmentDetails)) && (
+            <div className="p-3.5 bg-slate-950/80 border border-purple-500/30 rounded-2xl space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black text-purple-200 flex items-center gap-1.5">
+                  <Layers className="w-4 h-4 text-[#6332ec]" />
+                  <span>Escolha o alcance da alteração:</span>
+                </span>
+                <span className="text-[11px] font-mono font-bold text-purple-300 bg-purple-900/40 px-2 py-0.5 rounded-full border border-purple-500/30">
+                  Parcela {editingCurrentInstallment} de {installmentsCount}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setUpdateAllInstallments(false)}
+                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                    !updateAllInstallments
+                      ? 'bg-[#6332ec]/20 border-[#6332ec] text-white shadow-md shadow-purple-600/20 ring-1 ring-[#6332ec]'
+                      : 'bg-slate-900/80 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 font-black text-xs text-white">
+                    <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${!updateAllInstallments ? 'border-[#6332ec] bg-[#6332ec]' : 'border-slate-600'}`}>
+                      {!updateAllInstallments && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                    </span>
+                    <span>Editar somente este mês</span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-1 pl-6 leading-tight">
+                    Altera apenas a parcela do mês selecionado, mantendo todas as demais parcelas dos outros meses como estão.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setUpdateAllInstallments(true)}
+                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                    updateAllInstallments
+                      ? 'bg-[#6332ec]/20 border-[#6332ec] text-white shadow-md shadow-purple-600/20 ring-1 ring-[#6332ec]'
+                      : 'bg-slate-900/80 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 font-black text-xs text-white">
+                    <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${updateAllInstallments ? 'border-[#6332ec] bg-[#6332ec]' : 'border-slate-600'}`}>
+                      {updateAllInstallments && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                    </span>
+                    <span>Editar todos os meses</span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-1 pl-6 leading-tight">
+                    Altera todas as parcelas pertencentes ao mesmo grupo de parcelamento, incluindo os meses futuros e demais parcelas relacionadas.
+                  </p>
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* 1. SEÇÃO: NOME / DESCRIÇÃO E ÍCONE */}
           <div>
             <div className="flex items-center justify-between mb-1">
@@ -897,10 +954,10 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
                       />
                       <div className="text-xs leading-tight">
                         <strong className="block font-bold">
-                          Atualizar todas as parcelas deste parcelamento (Recomendado)
+                          Editar todos os meses
                         </strong>
                         <span className="text-[11px] opacity-80">
-                          Corrige a quantidade total de parcelas, sincroniza o valor e o nome da compra em todos os meses.
+                          Altera todas as parcelas pertencentes ao mesmo grupo de parcelamento, incluindo os meses futuros e demais parcelas relacionadas.
                         </span>
                       </div>
                     </label>
@@ -921,10 +978,10 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
                       />
                       <div className="text-xs leading-tight">
                         <strong className="block font-bold">
-                          Alterar somente esta parcela do mês atual
+                          Editar somente este mês
                         </strong>
                         <span className="text-[11px] opacity-80">
-                          Mantém as demais parcelas inalteradas e ajusta apenas o vencimento ou valor deste mês específico.
+                          Altera apenas a parcela do mês selecionado, mantendo todas as demais parcelas dos outros meses como estão.
                         </span>
                       </div>
                     </label>
@@ -1145,22 +1202,14 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  if (confirmDelete) {
-                    onDeleteExpense(editingExpense.id);
-                    onClose();
-                  } else {
-                    setConfirmDelete(true);
-                  }
+                  onDeleteExpense(editingExpense.id);
+                  onClose();
                 }}
-                className={`px-3.5 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 ${
-                  confirmDelete
-                    ? 'bg-rose-600 text-white animate-pulse shadow-md shadow-rose-600/30'
-                    : 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30'
-                }`}
-                title="Excluir esta dívida definitivamente"
+                className="px-3.5 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30"
+                title={editingExpense.type === 'installment' ? 'Excluir esta parcela' : 'Excluir esta dívida definitivamente'}
               >
                 <Trash2 className="w-4 h-4" />
-                <span>{confirmDelete ? 'Confirmar Exclusão?' : 'Excluir Dívida'}</span>
+                <span>{editingExpense.type === 'installment' ? 'Excluir Parcela' : 'Excluir Dívida'}</span>
               </button>
             ) : (
               <div />

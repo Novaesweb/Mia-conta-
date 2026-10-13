@@ -208,16 +208,15 @@ export function updateExpenseWithInstallmentLogic(
             getCleanDescription(e.description).toLowerCase() === cleanTitle.toLowerCase()
         );
 
-    // If sisters is empty or just current expense, handle group creation if needed
     const effectiveGroupId = groupId || `inst-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
     const oldTotal = currentExpense.installmentDetails?.totalInstallments || existingSisters.length || 3;
     const newTotal = options.newTotalInstallments && options.newTotalInstallments > 0
       ? options.newTotalInstallments
       : oldTotal;
 
-    const newCurrentIdx = options.newCurrentInstallment && options.newCurrentInstallment > 0
-      ? Math.min(newTotal, options.newCurrentInstallment)
-      : currentExpense.installmentDetails?.installmentNumber || 1;
+    const currentSisterIdx = existingSisters.findIndex((s) => s.id === currentExpense.id);
+    const currentNum = currentExpense.installmentDetails?.installmentNumber ||
+      (currentSisterIdx >= 0 ? currentSisterIdx + 1 : 1);
 
     const instAmount = options.newInstallmentAmount && options.newInstallmentAmount > 0
       ? options.newInstallmentAmount
@@ -227,174 +226,229 @@ export function updateExpenseWithInstallmentLogic(
       ? options.newTotalAmount
       : instAmount * newTotal;
 
-    const deletedExpenseIds: string[] = [];
+    // -------------------------------------------------------------
+    // SUBCASE 3B: EDITAR SOMENTE ESTE MÊS
+    // Altera apenas a parcela do mês selecionado, mantendo todas as
+    // demais parcelas dos outros meses como estão.
+    // -------------------------------------------------------------
+    if (!options.updateAllInstallments) {
+      const origDetails = currentExpense.installmentDetails;
+      const updatedSingleExpense: Expense = {
+        ...currentExpense,
+        userId,
+        description: currentExpense.description.trim(),
+        amount: currentExpense.amount,
+        dueDate: currentExpense.dueDate,
+        monthKey: currentExpense.dueDate.substring(0, 7),
+        category: currentExpense.category,
+        paymentMethod: currentExpense.paymentMethod,
+        status: currentExpense.status,
+        paidAt: currentExpense.status === 'paid' ? (currentExpense.paidAt || new Date().toISOString().split('T')[0]) : null,
+        notes: currentExpense.notes,
+        icon: currentExpense.icon,
+        iconBg: currentExpense.iconBg,
+        type: 'installment',
+        installmentDetails: origDetails ? {
+          ...origDetails,
+          installmentId: effectiveGroupId,
+        } : {
+          installmentId: effectiveGroupId,
+          installmentNumber: currentNum,
+          totalInstallments: oldTotal,
+          totalPurchaseAmount: currentExpense.amount * oldTotal,
+        },
+        updatedAt: now,
+      };
 
-    // --- SUBCASE 3A: UPDATE ALL SISTER INSTALLMENTS IN THE GROUP ---
-    if (options.updateAllInstallments) {
-      // Sort sisters by installment number or dueDate
-      existingSisters.sort((a, b) => {
-        const numA = a.installmentDetails?.installmentNumber || 0;
-        const numB = b.installmentDetails?.installmentNumber || 0;
-        if (numA !== numB) return numA - numB;
-        return (a.dueDate || '').localeCompare(b.dueDate || '');
+      // Only this specific expense is modified; all other expenses remain exactly as they were
+      const updatedExpenses = allExpenses.map((e) =>
+        e.id === updatedSingleExpense.id ? updatedSingleExpense : e
+      );
+
+      // Recalculate group paid count based on current state of all expenses
+      const groupExpenses = updatedExpenses.filter(
+        (e) => e.type === 'installment' && e.installmentDetails?.installmentId === effectiveGroupId
+      );
+      const paidCount = groupExpenses.filter((e) => e.status === 'paid').length;
+
+      const updatedGroups = allGroups.map((g) => {
+        if (g.id === effectiveGroupId) {
+          return {
+            ...g,
+            userId,
+            paidInstallments: paidCount,
+            status: (paidCount >= g.totalInstallments ? 'completed' : 'active') as 'completed' | 'active',
+          };
+        }
+        return g;
       });
 
-      // Find the first due date to reliably project future months
-      const firstSister = existingSisters.find(
-        (s) => s.installmentDetails?.installmentNumber === 1
-      ) || existingSisters[0];
-      const firstDueDate = firstSister
-        ? firstSister.dueDate
-        : addMonthsToDate(currentExpense.dueDate, -(newCurrentIdx - 1));
+      return {
+        updatedExpenses,
+        updatedGroups,
+        deletedExpenseIds: [],
+        deletedGroupIds: [],
+        affectedExpense: updatedSingleExpense,
+        message: 'Parcela deste mês alterada com sucesso! (Demais meses mantidos inalterados)',
+      };
+    }
 
-      const updatedSisters: Expense[] = [];
+    // -------------------------------------------------------------
+    // SUBCASE 3A: EDITAR TODOS OS MESES
+    // Altera todas as parcelas pertencentes ao mesmo grupo de parcelamento,
+    // incluindo os meses futuros e demais parcelas relacionadas.
+    // -------------------------------------------------------------
+    // Sort sisters by installmentNumber or dueDate
+    existingSisters.sort((a, b) => {
+      const numA = a.installmentDetails?.installmentNumber || 0;
+      const numB = b.installmentDetails?.installmentNumber || 0;
+      if (numA !== numB) return numA - numB;
+      return (a.dueDate || '').localeCompare(b.dueDate || '');
+    });
 
-      // 1. Process existing sisters up to newTotal
-      for (let idx = 0; idx < existingSisters.length; idx++) {
-        const sister = existingSisters[idx];
-        const assignedNumber = idx + 1;
+    // Calculate base first due date relative to the edited current expense
+    const firstDueDate = addMonthsToDate(currentExpense.dueDate, -(currentNum - 1));
+    const deletedExpenseIds: string[] = [];
+    const updatedSisters: Expense[] = [];
 
-        if (assignedNumber > newTotal) {
-          // Excess installment to be removed!
-          deletedExpenseIds.push(sister.id);
-          continue;
-        }
+    // Process each existing sister
+    for (let idx = 0; idx < existingSisters.length; idx++) {
+      const sister = existingSisters[idx];
+      const sisterNum = sister.installmentDetails?.installmentNumber || (idx + 1);
 
-        if (sister.id === currentExpense.id) {
-          // This is the current expense being edited
-          updatedSisters.push({
-            ...currentExpense,
-            userId,
-            description: cleanTitle,
-            amount: instAmount,
-            type: 'installment',
-            installmentDetails: {
-              installmentId: effectiveGroupId,
-              installmentNumber: newCurrentIdx,
-              totalInstallments: newTotal,
-              totalPurchaseAmount,
-            },
-            updatedAt: now,
-          });
-        } else {
-          // Sister installment
-          updatedSisters.push({
-            ...sister,
-            userId,
-            description: cleanTitle,
-            amount: instAmount,
-            category: currentExpense.category,
-            paymentMethod: currentExpense.paymentMethod,
-            icon: currentExpense.icon,
-            iconBg: currentExpense.iconBg,
-            type: 'installment',
-            installmentDetails: {
-              installmentId: effectiveGroupId,
-              installmentNumber: assignedNumber === newCurrentIdx ? (newCurrentIdx === 1 ? 2 : 1) : assignedNumber,
-              totalInstallments: newTotal,
-              totalPurchaseAmount,
-            },
-            updatedAt: now,
-          });
-        }
+      if (sisterNum > newTotal) {
+        // Excess installment beyond the new total count to be permanently removed
+        deletedExpenseIds.push(sister.id);
+        continue;
       }
 
-      // If currentExpense was not among existingSisters, ensure it is added
-      if (!updatedSisters.some((e) => e.id === currentExpense.id)) {
+      const sisterDueDate = addMonthsToDate(firstDueDate, sisterNum - 1);
+      const sisterMonthKey = getMonthKeyFromDate(sisterDueDate);
+
+      if (sister.id === currentExpense.id) {
+        // This is the currently edited expense
         updatedSisters.push({
           ...currentExpense,
           userId,
           description: cleanTitle,
           amount: instAmount,
+          dueDate: currentExpense.dueDate,
+          monthKey: currentExpense.dueDate.substring(0, 7),
+          category: currentExpense.category,
+          paymentMethod: currentExpense.paymentMethod,
+          notes: currentExpense.notes,
+          icon: currentExpense.icon,
+          iconBg: currentExpense.iconBg,
           type: 'installment',
           installmentDetails: {
             installmentId: effectiveGroupId,
-            installmentNumber: newCurrentIdx,
+            installmentNumber: currentNum,
+            totalInstallments: newTotal,
+            totalPurchaseAmount,
+          },
+          updatedAt: now,
+        });
+      } else {
+        // Sister installment from another month:
+        // Update synchronized fields (title, amount, category, payment method, notes, icon, dueDate day)
+        // while strictly PRESERVING payment status (paid/pending) and paidAt
+        updatedSisters.push({
+          ...sister,
+          userId,
+          description: cleanTitle,
+          amount: instAmount,
+          dueDate: sisterDueDate,
+          monthKey: sisterMonthKey,
+          category: currentExpense.category,
+          paymentMethod: currentExpense.paymentMethod,
+          notes: currentExpense.notes,
+          icon: currentExpense.icon,
+          iconBg: currentExpense.iconBg,
+          type: 'installment',
+          status: sister.status,
+          paidAt: sister.paidAt,
+          installmentDetails: {
+            installmentId: effectiveGroupId,
+            installmentNumber: sisterNum,
             totalInstallments: newTotal,
             totalPurchaseAmount,
           },
           updatedAt: now,
         });
       }
+    }
 
-      // 2. If newTotal > existingSisters.length, generate missing future installments
-      const highestExistingNum = Math.min(newTotal, existingSisters.length);
-      if (newTotal > highestExistingNum) {
-        for (let num = highestExistingNum + 1; num <= newTotal; num++) {
-          const dueDate = addMonthsToDate(firstDueDate, num - 1);
-          const monthKey = getMonthKeyFromDate(dueDate);
+    // Ensure the current expense is included if it was newly mapped
+    if (!updatedSisters.some((e) => e.id === currentExpense.id)) {
+      updatedSisters.push({
+        ...currentExpense,
+        userId,
+        description: cleanTitle,
+        amount: instAmount,
+        dueDate: currentExpense.dueDate,
+        monthKey: currentExpense.dueDate.substring(0, 7),
+        category: currentExpense.category,
+        paymentMethod: currentExpense.paymentMethod,
+        notes: currentExpense.notes,
+        icon: currentExpense.icon,
+        iconBg: currentExpense.iconBg,
+        type: 'installment',
+        installmentDetails: {
+          installmentId: effectiveGroupId,
+          installmentNumber: currentNum,
+          totalInstallments: newTotal,
+          totalPurchaseAmount,
+        },
+        updatedAt: now,
+      });
+    }
 
-          updatedSisters.push({
-            id: `exp-${effectiveGroupId}-${num}`,
-            userId,
-            description: cleanTitle,
-            amount: instAmount,
-            dueDate,
-            monthKey,
-            category: currentExpense.category,
-            paymentMethod: currentExpense.paymentMethod,
-            status: 'pending',
-            type: 'installment',
-            icon: currentExpense.icon,
-            iconBg: currentExpense.iconBg,
-            notes: currentExpense.notes,
-            installmentDetails: {
-              installmentId: effectiveGroupId,
-              installmentNumber: num,
-              totalInstallments: newTotal,
-              totalPurchaseAmount,
-            },
-            createdAt: now,
-            updatedAt: now,
-          });
-        }
-      }
+    // Generate any missing future installments if total was increased
+    const highestExistingNum = Math.min(newTotal, existingSisters.length);
+    if (newTotal > highestExistingNum) {
+      for (let num = highestExistingNum + 1; num <= newTotal; num++) {
+        const dueDate = addMonthsToDate(firstDueDate, num - 1);
+        const monthKey = getMonthKeyFromDate(dueDate);
 
-      // Ensure unique installment numbers 1..newTotal
-      updatedSisters.sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || ''));
-      const normalizedSisters = updatedSisters.map((e, index) => {
-        const itemNumber = e.id === currentExpense.id ? newCurrentIdx : (index + 1);
-        return {
-          ...e,
+        updatedSisters.push({
+          id: `exp-${effectiveGroupId}-${num}`,
+          userId,
+          description: cleanTitle,
+          amount: instAmount,
+          dueDate,
+          monthKey,
+          category: currentExpense.category,
+          paymentMethod: currentExpense.paymentMethod,
+          status: 'pending',
+          type: 'installment',
+          icon: currentExpense.icon,
+          iconBg: currentExpense.iconBg,
+          notes: currentExpense.notes,
           installmentDetails: {
             installmentId: effectiveGroupId,
-            installmentNumber: itemNumber,
+            installmentNumber: num,
             totalInstallments: newTotal,
             totalPurchaseAmount,
           },
-        };
-      });
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+    }
 
-      // Recalculate group info
-      const paidCount = normalizedSisters.filter((e) => e.status === 'paid').length;
-      const lastDueDate = addMonthsToDate(firstDueDate, newTotal - 1);
+    // Sort updated sisters by dueDate
+    updatedSisters.sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || ''));
 
-      let groupFound = false;
-      const updatedGroups = allGroups.map((g) => {
-        if (g.id === effectiveGroupId) {
-          groupFound = true;
-          return {
-            ...g,
-            userId,
-            title: cleanTitle,
-            category: currentExpense.category,
-            paymentMethod: currentExpense.paymentMethod,
-            totalAmount: totalPurchaseAmount,
-            installmentAmount: instAmount,
-            totalInstallments: newTotal,
-            paidInstallments: paidCount,
-            lastDueDate,
-            icon: currentExpense.icon,
-            iconBg: currentExpense.iconBg,
-            status: (paidCount >= newTotal ? 'completed' : 'active') as 'completed' | 'active',
-          };
-        }
-        return g;
-      });
+    // Recalculate group info
+    const paidCount = updatedSisters.filter((e) => e.status === 'paid').length;
+    const lastDueDate = addMonthsToDate(firstDueDate, newTotal - 1);
 
-      if (!groupFound) {
-        updatedGroups.unshift({
-          id: effectiveGroupId,
+    let groupFound = false;
+    const updatedGroups = allGroups.map((g) => {
+      if (g.id === effectiveGroupId) {
+        groupFound = true;
+        return {
+          ...g,
           userId,
           title: cleanTitle,
           category: currentExpense.category,
@@ -403,79 +457,52 @@ export function updateExpenseWithInstallmentLogic(
           installmentAmount: instAmount,
           totalInstallments: newTotal,
           paidInstallments: paidCount,
-          firstDueDate,
           lastDueDate,
-          createdAt: now,
           icon: currentExpense.icon,
           iconBg: currentExpense.iconBg,
           status: (paidCount >= newTotal ? 'completed' : 'active') as 'completed' | 'active',
-        });
-      }
-
-      // Merge back with unaffected expenses
-      const affectedIds = new Set([
-        ...normalizedSisters.map((e) => e.id),
-        ...deletedExpenseIds,
-      ]);
-      const otherExpenses = allExpenses.filter((e) => !affectedIds.has(e.id));
-      const updatedExpenses = [...otherExpenses, ...normalizedSisters];
-
-      const affectedItem = normalizedSisters.find((e) => e.id === currentExpense.id) || normalizedSisters[0];
-
-      return {
-        updatedExpenses,
-        updatedGroups,
-        deletedExpenseIds,
-        deletedGroupIds: [],
-        affectedExpense: affectedItem,
-        message: `Parcelamento atualizado com sucesso! (${newTotal} parcelas sincronizadas)`,
-      };
-    }
-
-    // --- SUBCASE 3B: UPDATE ONLY THIS SPECIFIC INSTALLMENT ---
-    const updatedSingleExpense: Expense = {
-      ...currentExpense,
-      userId,
-      amount: instAmount,
-      type: 'installment',
-      installmentDetails: {
-        installmentId: effectiveGroupId,
-        installmentNumber: newCurrentIdx,
-        totalInstallments: newTotal,
-        totalPurchaseAmount,
-      },
-      updatedAt: now,
-    };
-
-    const updatedExpenses = allExpenses.map((e) =>
-      e.id === updatedSingleExpense.id ? updatedSingleExpense : e
-    );
-
-    // Update group paid count if status changed
-    const groupExpenses = updatedExpenses.filter(
-      (e) => e.type === 'installment' && e.installmentDetails?.installmentId === effectiveGroupId
-    );
-    const paidCount = groupExpenses.filter((e) => e.status === 'paid').length;
-
-    const updatedGroups = allGroups.map((g) => {
-      if (g.id === effectiveGroupId) {
-        return {
-          ...g,
-          userId,
-          paidInstallments: paidCount,
-          status: (paidCount >= g.totalInstallments ? 'completed' : 'active') as 'completed' | 'active',
         };
       }
       return g;
     });
 
+    if (!groupFound) {
+      updatedGroups.unshift({
+        id: effectiveGroupId,
+        userId,
+        title: cleanTitle,
+        category: currentExpense.category,
+        paymentMethod: currentExpense.paymentMethod,
+        totalAmount: totalPurchaseAmount,
+        installmentAmount: instAmount,
+        totalInstallments: newTotal,
+        paidInstallments: paidCount,
+        firstDueDate,
+        lastDueDate,
+        createdAt: now,
+        icon: currentExpense.icon,
+        iconBg: currentExpense.iconBg,
+        status: (paidCount >= newTotal ? 'completed' : 'active') as 'completed' | 'active',
+      });
+    }
+
+    // Merge back with unaffected expenses (ensure no other expense or group is touched)
+    const affectedIds = new Set([
+      ...updatedSisters.map((e) => e.id),
+      ...deletedExpenseIds,
+    ]);
+    const otherExpenses = allExpenses.filter((e) => !affectedIds.has(e.id));
+    const finalExpenses = [...otherExpenses, ...updatedSisters];
+
+    const affectedItem = updatedSisters.find((e) => e.id === currentExpense.id) || updatedSisters[0];
+
     return {
-      updatedExpenses,
+      updatedExpenses: finalExpenses,
       updatedGroups,
-      deletedExpenseIds: [],
+      deletedExpenseIds,
       deletedGroupIds: [],
-      affectedExpense: updatedSingleExpense,
-      message: `Parcela ${newCurrentIdx}/${newTotal} atualizada com sucesso!`,
+      affectedExpense: affectedItem,
+      message: `Todas as parcelas (${newTotal} parcelas) foram atualizadas com sucesso!`,
     };
   }
 
