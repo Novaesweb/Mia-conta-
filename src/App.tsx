@@ -1017,6 +1017,122 @@ export default function App() {
     toast.success('Parcelamento e todas as parcelas foram removidos.');
   };
 
+  // 10B. Batch Pay Multiple Selected Expenses (Calculadora de dívidas)
+  const handleBatchPay = (ids: string[]) => {
+    if (!ids || ids.length === 0) return;
+    const todayStr = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`;
+    const idSet = new Set(ids);
+    const changedExpenses: Expense[] = [];
+
+    const updatedExpenses = expenses.map((e) => {
+      if (idSet.has(e.id)) {
+        const updated = {
+          ...e,
+          userId: activeUserId,
+          status: 'paid' as const,
+          paidAt: todayStr,
+          updatedAt: new Date().toISOString(),
+        };
+        changedExpenses.push(updated);
+        return updated;
+      }
+      return e;
+    });
+
+    // Re-calculate installment groups for any updated installments
+    const groupIdsToUpdate = new Set<string>();
+    changedExpenses.forEach((e) => {
+      if (e.type === 'installment' && e.installmentDetails?.installmentId) {
+        groupIdsToUpdate.add(e.installmentDetails.installmentId);
+      }
+    });
+
+    const updatedGroups = installmentGroups.map((g) => {
+      if (groupIdsToUpdate.has(g.id)) {
+        const gExpenses = updatedExpenses.filter(
+          (e) => e.type === 'installment' && e.installmentDetails?.installmentId === g.id
+        );
+        const paidCount = gExpenses.filter((e) => e.status === 'paid').length;
+        return {
+          ...g,
+          userId: activeUserId,
+          paidInstallments: paidCount,
+          status: (paidCount >= g.totalInstallments ? 'completed' : 'active') as 'completed' | 'active',
+        };
+      }
+      return g;
+    });
+
+    setExpenses(updatedExpenses);
+    setInstallmentGroups(updatedGroups);
+    saveExpenses(updatedExpenses, activeUserId);
+    saveInstallments(updatedGroups, activeUserId);
+
+    if (changedExpenses.length > 0) {
+      batchUpdateExpensesInFirestore(
+        activeUserId,
+        changedExpenses,
+        updatedGroups.filter((g) => groupIdsToUpdate.has(g.id))
+      );
+    }
+
+    const totalPaid = changedExpenses.reduce((sum, e) => sum + e.amount, 0);
+    toast.success(`${changedExpenses.length} dívida(s) quitada(s) com sucesso! Total: ${formatBRL(totalPaid)}`, {
+      icon: '✅',
+    });
+  };
+
+  // 10C. Batch Delete Multiple Selected Expenses
+  const handleBatchDelete = (ids: string[]) => {
+    if (!ids || ids.length === 0) return;
+    const idSet = new Set(ids);
+    const targets = expenses.filter((e) => idSet.has(e.id));
+    const updatedExpenses = expenses.filter((e) => !idSet.has(e.id));
+
+    // Cleanup associated installment groups if needed
+    const affectedGroupIds = new Set<string>();
+    targets.forEach((t) => {
+      if (t.type === 'installment' && t.installmentDetails?.installmentId) {
+        affectedGroupIds.add(t.installmentDetails.installmentId);
+      }
+    });
+
+    let updatedGroups = [...installmentGroups];
+    affectedGroupIds.forEach((gId) => {
+      const remainingSister = updatedExpenses.filter(
+        (e) => e.type === 'installment' && e.installmentDetails?.installmentId === gId
+      );
+      if (remainingSister.length === 0) {
+        updatedGroups = updatedGroups.filter((g) => g.id !== gId);
+        deleteInstallmentGroupFromFirestore(activeUserId, gId, ids);
+      } else {
+        const paidCount = remainingSister.filter((e) => e.status === 'paid').length;
+        updatedGroups = updatedGroups.map((g) => {
+          if (g.id === gId) {
+            return {
+              ...g,
+              userId: activeUserId,
+              paidInstallments: paidCount,
+              status: (paidCount >= g.totalInstallments ? 'completed' : 'active') as 'completed' | 'active',
+            };
+          }
+          return g;
+        });
+      }
+    });
+
+    setExpenses(updatedExpenses);
+    setInstallmentGroups(updatedGroups);
+    saveExpenses(updatedExpenses, activeUserId);
+    saveInstallments(updatedGroups, activeUserId);
+
+    ids.forEach((id) => deleteExpenseFromFirestore(activeUserId, id));
+
+    toast.success(`${ids.length} dívida(s) excluída(s) permanentemente.`, {
+      icon: '🗑️',
+    });
+  };
+
   // 11. Recurring Toggle & Delete
   const handleToggleRecurringActive = (id: string) => {
     let updatedTemplate: RecurringTemplate | undefined;
@@ -1225,6 +1341,8 @@ export default function App() {
                     setIsExpenseModalOpen(true);
                   }}
                   onDelete={handleDeleteExpense}
+                  onBatchPay={handleBatchPay}
+                  onBatchDelete={handleBatchDelete}
                   onOpenNewModal={() => {
                     setEditingExpense(null);
                     setIsExpenseModalOpen(true);
