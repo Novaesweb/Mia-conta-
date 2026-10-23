@@ -612,11 +612,11 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
                   <div className="min-w-0 flex-1">
                     {/* Clean Title */}
                     <h4
-                      className={`text-sm sm:text-base font-bold truncate leading-tight flex items-center gap-1.5 ${
+                      className={`text-sm sm:text-base font-bold break-words leading-snug flex items-center gap-1.5 flex-wrap ${
                         isPaid ? 'text-slate-400 line-through' : 'text-slate-900 group-hover/item:text-[#6332ec]'
                       } transition-colors`}
                     >
-                      <span className="truncate">{progress.cleanTitle}</span>
+                      <span className="break-words">{progress.cleanTitle}</span>
                       <Edit2 className="w-3 h-3 opacity-0 group-hover/item:opacity-70 text-[#6332ec] shrink-0 transition-opacity" />
                     </h4>
 
@@ -639,7 +639,7 @@ export const FintechExpenseList: React.FC<FintechExpenseListProps> = ({
                       </div>
                     )}
 
-                    <p className="text-xs text-slate-400 mt-0.5 truncate">
+                    <p className="text-xs text-slate-400 mt-0.5 break-words">
                       {exp.category} • {exp.paymentMethod}
                       <span className="text-slate-300"> • </span>
                       <span

@@ -1289,8 +1289,8 @@ export default function App() {
         />
       ) : (
         <>
-          {/* Main Container - Mobile Centered Style Matching Screenshot */}
-          <div className="w-full max-w-md sm:max-w-xl md:max-w-2xl mx-auto px-4 py-2 space-y-4">
+          {/* Main Container - Full Width Layout */}
+          <div className="w-full max-w-full px-3 sm:px-6 lg:px-8 py-2 space-y-4">
             {/* Top Header: Olá, Gabriel + Options + Tabs (Despesas / Minhas contas) */}
             <FintechHeader
               currentAuthUser={currentAuthUser}

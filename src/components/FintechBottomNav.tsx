@@ -27,7 +27,7 @@ export const FintechBottomNav: React.FC<FintechBottomNavProps> = ({
       </button>
 
       {/* Bottom Navigation Bar (Início, Análises/Calendário, Config) */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-100 px-6 py-2 sm:py-3 shadow-2xl flex items-center justify-around max-w-md sm:max-w-xl md:max-w-2xl mx-auto">
+      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-100 px-6 py-2 sm:py-3 shadow-2xl flex items-center justify-around w-full">
         {/* 1. Início */}
         <button
           type="button"
