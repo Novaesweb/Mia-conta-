@@ -1,5 +1,6 @@
-// Native WebAuthn Biometrics Module for Contas em Dia
-// Supports Touch ID, Face ID, Android Fingerprint, Windows Hello, with iframe-safe fallback
+// Native Android BiometricPrompt + WebAuthn Biometrics Module for Contas em Dia
+import { Capacitor } from '@capacitor/core';
+import { NativeBiometric } from '@capgo/capacitor-native-biometric';
 
 const BIOMETRICS_ENABLED_KEY = 'contas_em_dia_biometrics_enabled_v1';
 const BIOMETRICS_CRED_ID_KEY = 'contas_em_dia_biometrics_cred_id_v1';
@@ -45,6 +46,16 @@ export function isInsideIframe(): boolean {
 // Check if device supports native biometrics (Touch ID / Face ID / Android Biometrics)
 export async function isBiometricsSupported(): Promise<boolean> {
   if (typeof window === 'undefined') return false;
+
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const result = await NativeBiometric.isAvailable({ useFallback: false });
+      return !!result.isAvailable;
+    } catch (err) {
+      console.warn('Native biometrics check error:', err);
+      return false;
+    }
+  }
 
   try {
     if (
@@ -114,7 +125,28 @@ export async function registerBiometrics(
     if (!isAvailable) {
       return {
         success: false,
-        message: 'A biometria nativa não está disponível neste dispositivo.',
+        message: 'A biometria nativa não está disponível ou não há digital cadastrada neste celular.',
+      };
+    }
+
+    // Native Android / iOS BiometricPrompt
+    if (Capacitor.isNativePlatform()) {
+      await NativeBiometric.verifyIdentity({
+        reason: 'Ativar desbloqueio rápido no Contas em Dia',
+        title: 'Ativar Biometria',
+        subtitle: 'Contas em Dia',
+        description: 'Toque no sensor digital para ativar o acesso por biometria',
+        negativeButtonText: 'Cancelar',
+      });
+
+      localStorage.setItem(BIOMETRICS_ENABLED_KEY, 'true');
+      localStorage.setItem(BIOMETRICS_CRED_ID_KEY, 'native_android_biometric');
+      localStorage.setItem(BIOMETRICS_USER_INFO_KEY, JSON.stringify(user));
+      localStorage.setItem(BIOMETRICS_PIN_KEY, window.btoa(pin));
+
+      return {
+        success: true,
+        message: 'Biometria ativada com sucesso no seu celular!',
       };
     }
 
@@ -245,6 +277,24 @@ export async function authenticateWithBiometrics(): Promise<{
       return {
         success: false,
         error: 'Biometria ainda não foi configurada. Digite seu código de 6 dígitos primeiro.',
+      };
+    }
+
+    // Native Android / iOS BiometricPrompt
+    if (Capacitor.isNativePlatform()) {
+      await NativeBiometric.verifyIdentity({
+        reason: 'Entrar no Contas em Dia',
+        title: 'Contas em Dia',
+        subtitle: 'Entrar com biometria',
+        description: 'Toque no sensor digital para desbloquear suas contas',
+        negativeButtonText: 'Usar código de 6 dígitos',
+      });
+
+      const originalPin = window.atob(storedPinB64);
+      return {
+        success: true,
+        pin: originalPin,
+        user: storedUser,
       };
     }
 

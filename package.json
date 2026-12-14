@@ -19,6 +19,7 @@
     "@capacitor/core": "^9.2.0",
     "@capacitor/local-notifications": "^9.0.0",
     "@capacitor/status-bar": "^9.0.2",
+    "@capgo/capacitor-native-biometric": "^9.0.1",
     "@google/genai": "^1.29.0",
     "@tailwindcss/vite": "^4.1.14",
     "@vitejs/plugin-react": "^5.0.4",

@@ -7,9 +7,31 @@ import {
   MORNING_REMINDER_PHRASES,
 } from './constants';
 
+const ANDROID_NOTIF_CHANNEL_ID = 'contas_em_dia_alerts';
 let cachedNativePermission: NotificationPermission = 'default';
+let nativeChannelReady = false;
+
+async function ensureAndroidNotificationChannel(): Promise<void> {
+  if (!Capacitor.isNativePlatform() || nativeChannelReady) return;
+  try {
+    await LocalNotifications.createChannel({
+      id: ANDROID_NOTIF_CHANNEL_ID,
+      name: 'Alertas e Lembretes de Contas',
+      description: 'Avisos de vencimento, lembretes de 3 dias antes e frases diárias do Contas em Dia',
+      importance: 5,
+      visibility: 1,
+      vibration: true,
+      lights: true,
+      lightColor: '#6332ec',
+    });
+    nativeChannelReady = true;
+  } catch {
+    // Ignore on platforms where channels are not supported
+  }
+}
 
 if (typeof window !== 'undefined' && Capacitor.isNativePlatform()) {
+  ensureAndroidNotificationChannel();
   LocalNotifications.checkPermissions()
     .then((status) => {
       cachedNativePermission = status.display === 'granted' ? 'granted' : status.display === 'denied' ? 'denied' : 'default';
@@ -64,9 +86,9 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
     });
 }
 
-// Sync current pending bills to the Service Worker & IndexedDB so background worker can check them
+// Sync current pending bills to the Service Worker & Native Android LocalNotifications
 export function syncUpcomingBillsToServiceWorker(expenses: Expense[]) {
-  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+  if (typeof window === 'undefined') return;
 
   const pendingBills = expenses
     .filter((e) => e.status === 'pending')
@@ -77,6 +99,75 @@ export function syncUpcomingBillsToServiceWorker(expenses: Expense[]) {
       dueDate: e.dueDate,
       status: e.status,
     }));
+
+  // Native Android: schedule real OS-level notifications (3 days before at 09:00 and on due day at 08:30)
+  if (Capacitor.isNativePlatform() && cachedNativePermission === 'granted') {
+    (async () => {
+      try {
+        await ensureAndroidNotificationChannel();
+        const pending = await LocalNotifications.getPending();
+        const toCancel = pending.notifications.filter((n) => n.id >= 10000 && n.id < 20000);
+        if (toCancel.length > 0) {
+          await LocalNotifications.cancel({ notifications: toCancel.map((n) => ({ id: n.id })) });
+        }
+
+        const nowMs = Date.now();
+        const toSchedule: Array<{
+          id: number;
+          title: string;
+          body: string;
+          channelId: string;
+          smallIcon: string;
+          schedule: { at: Date; allowWhileIdle: boolean };
+        }> = [];
+
+        let seqId = 10001;
+        const sortedBills = [...pendingBills]
+          .filter((b) => Boolean(b.dueDate))
+          .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+
+        for (const bill of sortedBills) {
+          if (toSchedule.length >= 28) break;
+          const [y, m, d] = bill.dueDate.split('-').map(Number);
+          if (!y || !m || !d) continue;
+
+          // 3 days before at 09:00
+          const threeDaysBefore = new Date(y, m - 1, d - 3, 9, 0, 0);
+          if (threeDaysBefore.getTime() > nowMs + 60_000) {
+            toSchedule.push({
+              id: seqId++,
+              title: `⏰ Falta 3 dias: ${bill.description}`,
+              body: `Valor de ${formatBRL(bill.amount)} vence em ${formatDisplayDate(bill.dueDate)}. Organize-se para pagar sem juros!`,
+              channelId: ANDROID_NOTIF_CHANNEL_ID,
+              smallIcon: 'ic_launcher',
+              schedule: { at: threeDaysBefore, allowWhileIdle: true },
+            });
+          }
+
+          // Due date at 08:30
+          const dueDayMorning = new Date(y, m - 1, d, 8, 30, 0);
+          if (dueDayMorning.getTime() > nowMs + 60_000 && toSchedule.length < 30) {
+            toSchedule.push({
+              id: seqId++,
+              title: `🚨 Vence HOJE: ${bill.description}`,
+              body: `Lembrete: ${bill.description} (${formatBRL(bill.amount)}) vence hoje. Toque para conferir no Contas em Dia!`,
+              channelId: ANDROID_NOTIF_CHANNEL_ID,
+              smallIcon: 'ic_launcher',
+              schedule: { at: dueDayMorning, allowWhileIdle: true },
+            });
+          }
+        }
+
+        if (toSchedule.length > 0) {
+          await LocalNotifications.schedule({ notifications: toSchedule });
+        }
+      } catch {
+        // Ignore scheduling errors
+      }
+    })();
+  }
+
+  if (!('serviceWorker' in navigator)) return;
 
   navigator.serviceWorker.ready
     .then((reg) => {
@@ -208,6 +299,7 @@ export async function requestBrowserNotificationPermission(): Promise<Notificati
 
   if (Capacitor.isNativePlatform()) {
     try {
+      await ensureAndroidNotificationChannel();
       const status = await LocalNotifications.requestPermissions();
       const granted = status.display === 'granted';
       cachedNativePermission = granted ? 'granted' : 'denied';
@@ -280,18 +372,20 @@ export function sendBrowserNotification(title: string, options?: ExtendedNotific
   if (Capacitor.isNativePlatform()) {
     if (cachedNativePermission !== 'granted') return;
     const notifId = Math.floor(Date.now() % 2147483000);
-    LocalNotifications.schedule({
-      notifications: [
-        {
-          id: notifId,
-          title,
-          body: options?.body || '',
-          schedule: { at: new Date(Date.now() + 250) },
-          sound: undefined,
-          smallIcon: 'ic_launcher',
-        },
-      ],
-    }).catch(() => {});
+    ensureAndroidNotificationChannel().then(() =>
+      LocalNotifications.schedule({
+        notifications: [
+          {
+            id: notifId,
+            title,
+            body: options?.body || '',
+            channelId: ANDROID_NOTIF_CHANNEL_ID,
+            schedule: { at: new Date(Date.now() + 300), allowWhileIdle: true },
+            smallIcon: 'ic_launcher',
+          },
+        ],
+      })
+    ).catch(() => {});
     return;
   }
 
@@ -335,17 +429,21 @@ export function sendBrowserNotification(title: string, options?: ExtendedNotific
 export function scheduleLockScreenTest(delaySeconds: number = 5): Promise<void> {
   if (typeof window !== 'undefined' && Capacitor.isNativePlatform()) {
     const notifId = Math.floor(Date.now() % 2147483000);
-    return LocalNotifications.schedule({
-      notifications: [
-        {
-          id: notifId,
-          title: '📲 Teste de Tela Bloqueada — Contas em Dia',
-          body: 'Notificação nativa Android funcionando perfeitamente mesmo com a tela bloqueada!',
-          schedule: { at: new Date(Date.now() + delaySeconds * 1000) },
-          smallIcon: 'ic_launcher',
-        },
-      ],
-    })
+    return ensureAndroidNotificationChannel()
+      .then(() =>
+        LocalNotifications.schedule({
+          notifications: [
+            {
+              id: notifId,
+              title: '📲 Teste de Tela Bloqueada — Contas em Dia',
+              body: 'Notificação nativa Android funcionando perfeitamente mesmo com a tela bloqueada!',
+              channelId: ANDROID_NOTIF_CHANNEL_ID,
+              schedule: { at: new Date(Date.now() + delaySeconds * 1000), allowWhileIdle: true },
+              smallIcon: 'ic_launcher',
+            },
+          ],
+        })
+      )
       .then(() => {})
       .catch(() => {});
   }

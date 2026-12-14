@@ -1,5 +1,28 @@
 import { ExpenseCategory, PaymentMethod } from '../types';
 
+export const FAITH_AND_WISDOM_PHRASES: Array<{ text: string; reference: string }> = [
+  { text: 'O Senhor é o meu pastor; de nada terei falta. Confie, organize e siga em paz!', reference: 'Salmos 23:1' },
+  { text: 'Entrega o teu caminho ao Senhor; confia nele, e ele tudo fará.', reference: 'Salmos 37:5' },
+  { text: 'Os planos bem elaborados levam à fartura; mas o apressado sempre acaba na miséria.', reference: 'Provérbios 21:5' },
+  { text: 'Tudo posso naquele que me fortalece. Um passo de cada vez e suas contas ficam em dia!', reference: 'Filipenses 4:13' },
+  { text: 'O meu Deus suprirá todas as necessidades de vocês, de acordo com as suas gloriosas riquezas.', reference: 'Filipenses 4:19' },
+  { text: 'Consagre ao Senhor tudo o que você faz, e os seus planos serão bem-sucedidos.', reference: 'Provérbios 16:3' },
+  { text: 'A bênção do Senhor traz riqueza, e não inclui dor alguma.', reference: 'Provérbios 10:22' },
+  { text: 'Quem é fiel no pouco, também é fiel no muito. Cuide bem do que Deus confiou às suas mãos!', reference: 'Lucas 16:10' },
+  { text: 'Não andem ansiosos por coisa alguma, mas em tudo apresentem seus pedidos a Deus com gratidão.', reference: 'Filipenses 4:6' },
+  { text: 'Honra ao Senhor com os teus bens e com as primícias de toda a tua renda.', reference: 'Provérbios 3:9' },
+  { text: 'O Senhor abrirá o céu, o depósito do seu tesouro, para abençoar todo o trabalho das suas mãos.', reference: 'Deuteronômio 28:12' },
+  { text: 'Porque sou eu que conheço os planos que tenho para vocês, planos de fazê-los prosperar e dar esperança.', reference: 'Jeremias 29:11' },
+  { text: 'Peça a Deus sabedoria para administrar cada recurso; Ele dá generosamente a todos.', reference: 'Tiago 1:5' },
+  { text: 'Deite-se em paz e durma tranquilo, pois só o Senhor faz você viver em segurança.', reference: 'Salmos 4:8' },
+  { text: 'Deus não falha na provisão! Faça a sua parte com disciplina e descanse o coração.', reference: 'Mateus 6:33' },
+  { text: 'O coração grato atrai paz e clareza até nos dias de contas apertadas. Deus está no controle!', reference: '1 Tessalonicenses 5:18' },
+  { text: 'A sabedoria protege assim como o dinheiro protege, mas a sabedoria preserva a vida de quem a possui.', reference: 'Eclesiastes 7:12' },
+  { text: 'Onde há ordem e oração, há paz no lar e prosperidade no caminho. Siga firme na fé!', reference: '1 Coríntios 14:40' },
+  { text: 'Esforça-te e tem bom ânimo! O Senhor teu Deus é contigo por onde quer que andares.', reference: 'Josué 1:9' },
+  { text: 'Que a paz de Cristo governe o seu coração e abençoe as suas finanças hoje e sempre!', reference: 'Colossenses 3:15' },
+];
+
 export const IMPACT_AND_MOTIVATIONAL_PHRASES: Array<{ text: string; type: 'impact' | 'motivational' | 'funny' }> = [
   // Frases Engraçadas & Realistas sobre Boletos e Finanças
   { text: 'Se chorar pagasse boleto, eu já tava milionário! 😭💸', type: 'funny' },
@@ -138,8 +161,12 @@ export const IMPACT_AND_MOTIVATIONAL_PHRASES: Array<{ text: string; type: 'impac
   { text: 'Um brinde a quem olha a fatura e sabe exatamente o que está pagando! 🥂🧾', type: 'motivational' },
 ];
 
-// 30 Frases Especiais de Bom Dia com Lembrete de Contas
+// Frases Especiais de Bom Dia com Fé e Lembrete de Contas
 export const MORNING_REMINDER_PHRASES: string[] = [
+  '🙏 Bom dia! Entregue o seu dia e suas finanças nas mãos de Deus — com fé e organização, tudo dá certo!',
+  '✨ Bom dia! Que a bênção do Senhor alcance o seu trabalho hoje e traga paz para todas as suas contas!',
+  '📖 Bom dia! "Consagre ao Senhor tudo o que você faz, e os seus planos serão bem-sucedidos." (Pv 16:3)',
+  '🕊️ Bom dia! Comece a manhã agradecendo a Deus pela provisão e colocando suas contas em ordem com tranquilidade.',
   '☕ Bom dia! Um café bem forte e um PIX bem feito para começar o dia com o pé direito!',
   '☀️ Bom dia! O sol já raiou e os boletos também acordaram cheios de energia. Bora zerar essas contas!',
   '🌅 Bom dia! Nada combina mais com a manhã do que cheirinho de café e comprovante de pagamento no verde.',

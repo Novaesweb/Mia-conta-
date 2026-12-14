@@ -12,11 +12,9 @@ import {
   Lock,
   Cloud,
   CloudCheck,
-  Smartphone,
   Sparkles,
   Bell,
   Clock,
-  Smile,
   Fingerprint,
   Terminal,
   Eye,
@@ -26,6 +24,7 @@ import {
   ArrowDownToLine,
   AlertCircle,
   Info,
+  ChevronRight,
 } from 'lucide-react';
 import { APP_VERSION } from '../lib/appVersion';
 import {
@@ -47,7 +46,6 @@ import {
 import {
   requestBrowserNotificationPermission,
   getNotificationPermissionStatus,
-  notifyFunnyOrMotivationalPhrase,
   sendBrowserNotification,
   playNotificationSound,
   notifyMorningReminder,
@@ -118,34 +116,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [isPublishingUpdate, setIsPublishingUpdate] = useState(false);
   const isNativeAndroid = isAndroidNativeApp();
 
-  const handlePublishUpdate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!pubVersion.trim() || !pubUrl.trim()) {
-      toast.error('Preencha a versão (ex.: 1.0.3) e o link do APK.');
-      return;
-    }
-    setIsPublishingUpdate(true);
-    try {
-      await publishAppUpdateConfig({
-        latestVersion: pubVersion,
-        downloadUrl: pubUrl,
-        releaseNotes: pubNotes,
-      });
-      toast.success(`Atualização v${pubVersion.replace(/^v/i, '')} disparada para todos os celulares!`, {
-        icon: '🚀',
-        duration: 5000,
-      });
-      setShowPublishForm(false);
-      setPubVersion('');
-      setPubUrl('');
-      setPubNotes('');
-      await handleCheckUpdates(true);
-    } catch {
-      toast.error('Erro ao publicar atualização no Firebase.');
-    } finally {
-      setIsPublishingUpdate(false);
-    }
-  };
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (initialUpdateInfo) {
@@ -182,11 +153,40 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleDownloadUpdate = () => {
     const targetUrl = updateInfo?.downloadUrl || updateInfo?.releasePageUrl;
     if (!targetUrl) return;
-    toast.success('Iniciando download da atualização! Ao concluir, toque no arquivo para atualizar sem perder seus dados.', {
-      icon: '📲',
-      duration: 6000,
-    });
+    toast.success(
+      'Iniciando download da atualização! Ao concluir, toque no arquivo para atualizar sem perder seus dados.',
+      { icon: '📲', duration: 6000 }
+    );
     triggerAppUpdateDownload(targetUrl);
+  };
+
+  const handlePublishUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pubVersion.trim() || !pubUrl.trim()) {
+      toast.error('Preencha a versão (ex.: 1.0.4) e o link do APK.');
+      return;
+    }
+    setIsPublishingUpdate(true);
+    try {
+      await publishAppUpdateConfig({
+        latestVersion: pubVersion,
+        downloadUrl: pubUrl,
+        releaseNotes: pubNotes,
+      });
+      toast.success(`Atualização v${pubVersion.replace(/^v/i, '')} disparada para todos os celulares!`, {
+        icon: '🚀',
+        duration: 5000,
+      });
+      setShowPublishForm(false);
+      setPubVersion('');
+      setPubUrl('');
+      setPubNotes('');
+      await handleCheckUpdates(true);
+    } catch {
+      toast.error('Erro ao publicar atualização no Firebase.');
+    } finally {
+      setIsPublishingUpdate(false);
+    }
   };
 
   useEffect(() => {
@@ -208,9 +208,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setIsBioEnabled(false);
       toast.success('Desbloqueio por biometria desativado.', { icon: '🔒' });
     } else {
-      toast('Para ativar a biometria, entre com seu código de 6 dígitos no login.', {
+      toast('Para ativar a biometria, entre com seu código de 6 dígitos na tela de login e aceite a ativação.', {
         icon: '🔐',
-        duration: 4000,
+        duration: 4500,
       });
     }
   };
@@ -221,7 +221,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     if (res === 'granted') {
       toast.success('Notificações ativadas no dispositivo!', { icon: '🔔' });
     } else {
-      toast.error('Permissão de notificação negada ou bloqueada no navegador.');
+      toast.error('Permissão de notificação negada. Ative nas configurações do Android.');
     }
   };
 
@@ -234,18 +234,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     toast('Notificação de 3 dias enviada para teste!', { icon: '⏰' });
   };
 
-  const handleTestPhrase = () => {
-    const text = notifyFunnyOrMotivationalPhrase();
-    toast(text, { icon: '😂' });
-  };
-
   const handleTestMorning = () => {
     notifyMorningReminder(2, 340);
-    toast.success('Notificação de Bom Dia enviada com áudio e vibração!', { icon: '☀️' });
+    toast.success('Notificação de Bom Dia enviada!', { icon: '☀️' });
   };
 
   const handleTestLockScreen = async () => {
-    toast('Bloqueie a tela do seu celular AGORA! A notificação chegará em 5 segundos...', {
+    toast('Bloqueie a tela do celular AGORA! A notificação chegará em 5 segundos...', {
       icon: '📲',
       duration: 6000,
     });
@@ -256,8 +251,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     playNotificationSound('morning');
     toast.success('Áudio de notificação reproduzido!', { icon: '🎵' });
   };
-
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen) return null;
 
@@ -301,83 +294,82 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/75 backdrop-blur-sm animate-in fade-in">
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-        {/* Header */}
-        <div className="p-4 border-b border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-white font-bold text-sm">
-            <div className="p-1.5 rounded-lg bg-indigo-600/20 text-indigo-400">
-              <Settings className="w-4 h-4" />
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in">
+      <div className="bg-[#f6f7fb] rounded-t-[30px] sm:rounded-3xl w-full max-w-md max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden border border-white/60">
+        {/* Modern Purple Fintech Header */}
+        <div className="bg-gradient-to-r from-[#4c1d95] via-[#6332ec] to-[#7c3aed] px-5 pt-4 pb-4 text-white flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shadow-inner">
+              <Settings className="w-5 h-5 text-white" />
             </div>
-            <span>Configurações do Aplicativo</span>
+            <div>
+              <h2 className="text-base font-black tracking-tight leading-tight">Configurações</h2>
+              <p className="text-[11px] text-purple-100 font-medium">
+                Contas em Dia • v{APP_VERSION} {isNativeAndroid ? '(Android)' : ''}
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors"
+            className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white active:scale-90 transition-all cursor-pointer"
+            aria-label="Fechar configurações"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Content Body */}
-        <div className="p-4 overflow-y-auto space-y-4 no-scrollbar text-xs">
-          {/* App Update Section (GitHub Releases) */}
+        {/* Clean Scrollable Android-style Grouped Cards */}
+        <div className="p-4 overflow-y-auto space-y-3.5 no-scrollbar text-xs flex-1">
+          {/* 1. Atualização do Aplicativo */}
           <div
-            className={`p-3 rounded-xl border space-y-2.5 transition-all ${
+            className={`p-4 rounded-2xl border shadow-xs space-y-3 transition-all ${
               updateInfo?.hasUpdate
-                ? 'bg-gradient-to-r from-emerald-950/80 to-indigo-950/80 border-emerald-500/50 shadow-lg shadow-emerald-950/30'
-                : 'bg-slate-800/60 border-slate-700/70'
+                ? 'bg-gradient-to-br from-emerald-50 to-purple-50 border-emerald-300'
+                : 'bg-white border-slate-200/80'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-white font-bold">
-                <RefreshCw
-                  className={`w-4 h-4 ${
-                    updateInfo?.hasUpdate ? 'text-emerald-400' : 'text-indigo-400'
-                  } ${isCheckingUpdate ? 'animate-spin' : ''}`}
-                />
-                <span>Atualização do Aplicativo</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-900/90 text-slate-300 border border-slate-700 font-mono font-bold">
-                  v{APP_VERSION}
-                </span>
-                <span
-                  className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`w-8 h-8 rounded-xl flex items-center justify-center ${
                     updateInfo?.hasUpdate
-                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 animate-pulse'
-                      : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
+                      ? 'bg-emerald-100 text-emerald-700'
+                      : 'bg-purple-100 text-[#6332ec]'
                   }`}
                 >
-                  {updateInfo?.hasUpdate
-                    ? `Nova v${updateInfo.latestVersion}`
-                    : isNativeAndroid
-                    ? 'Android'
-                    : 'Atualizado'}
-                </span>
+                  <RefreshCw className={`w-4 h-4 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-slate-900 text-xs">Atualização do Aplicativo</h3>
+                  <p className="text-[10px] text-slate-500 font-medium">Versão instalada: v{APP_VERSION}</p>
+                </div>
               </div>
+              <span
+                className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold ${
+                  updateInfo?.hasUpdate
+                    ? 'bg-emerald-500 text-white animate-pulse'
+                    : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                }`}
+              >
+                {updateInfo?.hasUpdate ? `Nova v${updateInfo.latestVersion}` : 'Atualizado'}
+              </span>
             </div>
 
             {updateInfo?.hasUpdate ? (
-              <div className="space-y-2">
-                <div className="p-2.5 rounded-lg bg-slate-900/70 border border-emerald-500/30 space-y-1">
-                  <p className="text-emerald-300 font-bold text-xs flex items-center gap-1.5">
+              <div className="space-y-2.5">
+                <div className="p-3 rounded-xl bg-white border border-emerald-200 space-y-1">
+                  <p className="text-emerald-700 font-bold text-xs flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5" />
-                    <span>Nova atualização disponível: v{updateInfo.latestVersion}</span>
+                    <span>Nova versão v{updateInfo.latestVersion} pronta para baixar!</span>
                   </p>
-                  {updateInfo.releaseNotes ? (
-                    <p className="text-[11px] text-slate-300 whitespace-pre-line leading-relaxed max-h-24 overflow-y-auto">
-                      {updateInfo.releaseNotes}
-                    </p>
-                  ) : (
-                    <p className="text-[11px] text-slate-300 leading-relaxed">
-                      Baixe a nova versão e instale por cima do aplicativo atual sem perder nenhum dado.
-                    </p>
-                  )}
+                  <p className="text-[11px] text-slate-600 whitespace-pre-line leading-relaxed max-h-24 overflow-y-auto">
+                    {updateInfo.releaseNotes ||
+                      'Baixe a nova versão e instale por cima do aplicativo atual sem perder nenhum dado.'}
+                  </p>
                   {updateInfo.apkSizeBytes ? (
                     <p className="text-[10px] text-slate-400">
-                      Arquivo: {updateInfo.apkFileName || 'Contas-em-Dia.apk'} ({formatBytes(updateInfo.apkSizeBytes)})
+                      {updateInfo.apkFileName || 'Contas-em-Dia.apk'} ({formatBytes(updateInfo.apkSizeBytes)})
                     </p>
                   ) : null}
                 </div>
@@ -385,26 +377,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <button
                   type="button"
                   onClick={handleDownloadUpdate}
-                  className="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-emerald-600/30 active:scale-95 transition-all cursor-pointer"
+                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 active:scale-95 transition-all cursor-pointer"
                 >
                   <ArrowDownToLine className="w-4 h-4" />
-                  <span>Atualizar Aplicativo (v{updateInfo.latestVersion})</span>
+                  <span>Baixar e Atualizar (v{updateInfo.latestVersion})</span>
                 </button>
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {updateError ? (
-                  <p className="text-[11px] text-amber-300 flex items-center gap-1.5">
+                  <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 flex items-center gap-1.5">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{updateError}</span>
                   </p>
                 ) : (
-                  <p className="text-[11px] text-slate-300 flex items-center gap-1.5 leading-relaxed">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <p className="text-[11px] text-slate-600 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                     <span>
                       {isCheckingUpdate
                         ? 'Verificando se há nova versão disponível...'
-                        : `Seu aplicativo está na versão mais recente (v${APP_VERSION}).${
+                        : `Você está na versão mais recente (v${APP_VERSION}).${
                             lastCheckedAt ? ` Verificado às ${lastCheckedAt}.` : ''
                           }`}
                     </span>
@@ -415,23 +407,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="button"
                   disabled={isCheckingUpdate}
                   onClick={() => handleCheckUpdates(false)}
-                  className="w-full py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 font-semibold text-xs flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-60 cursor-pointer"
+                  className="w-full py-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-[#6332ec] border border-purple-200/80 font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-60 cursor-pointer"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 text-indigo-400 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
+                  <RefreshCw className={`w-3.5 h-3.5 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
                   <span>{isCheckingUpdate ? 'Verificando...' : 'Verificar Atualizações'}</span>
                 </button>
               </div>
             )}
 
             {isAdmin && (
-              <div className="pt-2 border-t border-slate-700/60 space-y-2">
+              <div className="pt-2.5 border-t border-slate-100 space-y-2">
                 <button
                   type="button"
                   onClick={() => setShowPublishForm((v) => !v)}
-                  className="w-full text-[11px] font-bold text-amber-300 hover:text-amber-200 flex items-center justify-between cursor-pointer"
+                  className="w-full text-[11px] font-bold text-amber-700 hover:text-amber-800 flex items-center justify-between cursor-pointer"
                 >
-                  <span>👑 Enviar aviso de nova versão para celulares</span>
-                  <span>{showPublishForm ? 'Fechar' : 'Abrir'}</span>
+                  <span>👑 Disparar nova versão para celulares (Admin)</span>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100">
+                    {showPublishForm ? 'Fechar' : 'Abrir'}
+                  </span>
                 </button>
 
                 {showPublishForm && (
@@ -440,27 +434,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       type="text"
                       value={pubVersion}
                       onChange={(e) => setPubVersion(e.target.value)}
-                      placeholder="Nova versão (ex.: 1.0.3)"
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                      placeholder="Nova versão (ex.: 1.0.4)"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 text-xs placeholder-slate-400 focus:outline-none focus:border-[#6332ec]"
                     />
                     <input
                       type="url"
                       value={pubUrl}
                       onChange={(e) => setPubUrl(e.target.value)}
-                      placeholder="Link direto do novo APK (Drive, GitHub, etc.)"
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                      placeholder="Link direto do APK (Google Drive, GitHub, etc.)"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 text-xs placeholder-slate-400 focus:outline-none focus:border-[#6332ec]"
                     />
                     <textarea
                       rows={2}
                       value={pubNotes}
                       onChange={(e) => setPubNotes(e.target.value)}
                       placeholder="Novidades desta versão (opcional)"
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 text-xs placeholder-slate-400 focus:outline-none focus:border-[#6332ec]"
                     />
                     <button
                       type="submit"
                       disabled={isPublishingUpdate}
-                      className="w-full py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition-all disabled:opacity-60 cursor-pointer"
+                      className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition-all disabled:opacity-60 cursor-pointer"
                     >
                       {isPublishingUpdate ? 'Enviando aviso...' : 'Disparar Atualização Agora'}
                     </button>
@@ -470,28 +464,38 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             )}
           </div>
 
-          {/* Form Financial Settings */}
-          <form onSubmit={handleSave} className="space-y-3">
+          {/* 2. Preferências Financeiras */}
+          <form onSubmit={handleSave} className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <DollarSign className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="font-extrabold text-slate-900 text-xs">Preferências Financeiras</h3>
+                <p className="text-[10px] text-slate-500">Limite mensal e exibição de frases</p>
+              </div>
+            </div>
+
             <div>
-              <label className="block text-slate-300 font-medium mb-1">
+              <label className="block text-slate-700 font-semibold mb-1 text-[11px]">
                 Renda Mensal Prevista (R$)
               </label>
               <div className="relative">
-                <DollarSign className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                <DollarSign className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={income}
                   onChange={(e) => setIncome(e.target.value)}
                   placeholder="0,00"
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-9 pr-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-slate-900 font-semibold placeholder-slate-400 focus:outline-none focus:border-[#6332ec] focus:bg-white"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-slate-300 font-medium mb-1">
-                  Troca de Frases (segundos)
+                <label className="block text-slate-700 font-semibold mb-1 text-[11px]">
+                  Troca de Frases (seg)
                 </label>
                 <input
                   type="number"
@@ -499,21 +503,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   max="300"
                   value={intervalSecs}
                   onChange={(e) => setIntervalSecs(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 font-semibold focus:outline-none focus:border-[#6332ec] focus:bg-white"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-300 font-medium mb-1">
-                  Exibir Frases
+                <label className="block text-slate-700 font-semibold mb-1 text-[11px]">
+                  Frases no Topo
                 </label>
                 <button
                   type="button"
                   onClick={() => setShowBanner(!showBanner)}
-                  className={`w-full py-2 px-3 rounded-lg border text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 ${
+                  className={`w-full py-2 px-3 rounded-xl border text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
                     showBanner
-                      ? 'bg-indigo-600/20 border-indigo-500/30 text-indigo-300'
-                      : 'bg-slate-800 border-slate-700 text-slate-400'
+                      ? 'bg-purple-50 border-purple-300 text-[#6332ec]'
+                      : 'bg-slate-50 border-slate-200 text-slate-500'
                   }`}
                 >
                   <Check className={`w-3.5 h-3.5 ${showBanner ? 'opacity-100' : 'opacity-0'}`} />
@@ -524,98 +528,81 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <button
               type="submit"
-              className="w-full py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition-colors shadow-sm"
+              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#581edb] to-[#7c3aed] hover:from-[#4c1d95] hover:to-[#6d28d9] text-white font-bold text-xs shadow-sm active:scale-95 transition-all cursor-pointer"
             >
               Salvar Preferências
             </button>
           </form>
 
-          {/* Privacy & Eye Mode (Ocultar quanto estou devendo) */}
+          {/* 3. Privacidade (Modo Olhinho) */}
           {onToggleHideValues && (
-            <div className="pt-3 border-t border-slate-800 space-y-2">
-              <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold text-slate-300 flex items-center gap-1.5 uppercase tracking-wider">
-                  <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>Modo Privacidade (Olhinho)</span>
-                </h4>
-                <span
-                  className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
-                    hideValues
-                      ? 'bg-purple-500/20 text-purple-400 border-purple-500/30'
-                      : 'bg-slate-800 text-slate-400 border-slate-700'
-                  }`}
-                >
-                  {hideValues ? 'Valores Ocultos' : 'Valores Visíveis'}
-                </span>
-              </div>
-              <div className="p-3 bg-slate-800/60 border border-slate-700/60 rounded-xl flex items-center justify-between gap-3">
-                <div className="text-xs text-slate-300">
-                  <p className="font-semibold text-white">Ocultar quanto estou devendo</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    Substitui valores de dívidas e parcelas por bolinhas (••••••). Você também pode clicar no olhinho no topo a qualquer momento.
+            <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-purple-50 text-[#6332ec] flex items-center justify-center shrink-0">
+                  {hideValues ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </div>
+                <div className="min-w-0">
+                  <p className="font-extrabold text-slate-900 text-xs">Modo Privacidade (Olhinho)</p>
+                  <p className="text-[11px] text-slate-500 leading-snug">
+                    {hideValues ? 'Valores ocultos com ••••••' : 'Ocultar valores em locais públicos'}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={onToggleHideValues}
-                  className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 shrink-0 transition-all cursor-pointer ${
-                    hideValues
-                      ? 'bg-purple-600 text-white border-purple-500 shadow-md'
-                      : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-600'
-                  }`}
-                >
-                  {hideValues ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  <span>{hideValues ? 'Mostrar' : 'Ocultar'}</span>
-                </button>
               </div>
+              <button
+                type="button"
+                onClick={onToggleHideValues}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-all active:scale-95 cursor-pointer ${
+                  hideValues
+                    ? 'bg-[#6332ec] text-white shadow-sm'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                }`}
+              >
+                {hideValues ? 'Mostrar' : 'Ocultar'}
+              </button>
             </div>
           )}
 
-          {/* Notifications & Reminders Section */}
-          <div className="pt-3 border-t border-slate-800 space-y-2.5">
+          {/* 4. Notificações & Lembretes no Android */}
+          <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-3">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-bold text-slate-300 flex items-center gap-1.5 uppercase tracking-wider">
-                <Bell className="w-3.5 h-3.5 text-purple-400" />
-                <span>Notificações & Lembretes no Celular</span>
-              </h4>
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                  <Bell className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-slate-900 text-xs">Notificações no Celular</h3>
+                  <p className="text-[10px] text-slate-500">Alertas 3 dias antes e no vencimento</p>
+                </div>
+              </div>
               <span
-                className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
+                className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold ${
                   notifStatus === 'granted'
-                    ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                     : notifStatus === 'denied'
-                    ? 'bg-rose-500/20 text-rose-400 border-rose-500/30'
-                    : 'bg-amber-500/20 text-amber-400 border-amber-500/30'
+                    ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                    : 'bg-amber-50 text-amber-700 border border-amber-200'
                 }`}
               >
-                {notifStatus === 'granted'
-                  ? 'Ativadas'
-                  : notifStatus === 'denied'
-                  ? 'Bloqueadas'
-                  : 'Pendente'}
+                {notifStatus === 'granted' ? 'Ativadas' : notifStatus === 'denied' ? 'Bloqueadas' : 'Pendente'}
               </span>
             </div>
-
-            <p className="text-[11px] text-slate-400 leading-relaxed">
-              Receba avisos automáticos 3 dias antes de vencer qualquer conta, confirmação ao pagar e frases bem-humoradas ou motivacionais (mesmo com o aplicativo desligado através do Service Worker).
-            </p>
 
             {notifStatus !== 'granted' && (
               <button
                 type="button"
                 onClick={handleRequestNotif}
-                className="w-full py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-purple-600/30 active:scale-95 transition-all"
+                className="w-full py-2.5 rounded-xl bg-[#6332ec] hover:bg-[#5224d6] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm active:scale-95 transition-all cursor-pointer"
               >
                 <Bell className="w-3.5 h-3.5" />
-                <span>Ativar Notificações no Dispositivo</span>
+                <span>Ativar Notificações no Android</span>
               </button>
             )}
 
-            <div className="grid grid-cols-2 gap-2 pt-1">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={handleTestMorning}
-                className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-purple-500/30 text-[11px] font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
-                title="Testar notificação de Bom Dia com áudio"
+                className="p-2.5 rounded-xl bg-slate-50 hover:bg-purple-50 text-slate-700 hover:text-[#6332ec] border border-slate-200/80 text-[11px] font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
               >
                 <span>☀️</span>
                 <span>Testar Bom Dia</span>
@@ -624,17 +611,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 type="button"
                 onClick={handleTestLockScreen}
-                className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-purple-300 border border-purple-500/30 text-[11px] font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
-                title="Testar notificação na tela bloqueada do celular (dispara em 5s)"
+                className="p-2.5 rounded-xl bg-slate-50 hover:bg-purple-50 text-slate-700 hover:text-[#6332ec] border border-slate-200/80 text-[11px] font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
               >
                 <span>📲</span>
-                <span>Tela Bloqueada (5s)</span>
+                <span>Tela Bloqueada</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleTestSound}
-                className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                className="p-2.5 rounded-xl bg-slate-50 hover:bg-purple-50 text-slate-700 hover:text-[#6332ec] border border-slate-200/80 text-[11px] font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
               >
                 <span>🔊</span>
                 <span>Ouvir Som</span>
@@ -643,71 +629,54 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 type="button"
                 onClick={handleTest3Days}
-                className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                className="p-2.5 rounded-xl bg-slate-50 hover:bg-purple-50 text-slate-700 hover:text-[#6332ec] border border-slate-200/80 text-[11px] font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
               >
-                <Clock className="w-3.5 h-3.5 text-amber-400" />
-                <span>Testar Aviso 3 Dias</span>
+                <Clock className="w-3.5 h-3.5 text-amber-500" />
+                <span>Aviso 3 Dias</span>
               </button>
             </div>
           </div>
 
-          {/* Security & Access PIN Section */}
-          <div className="pt-3 border-t border-slate-800 space-y-2">
-            <h4 className="text-xs font-bold text-slate-300 flex items-center gap-1.5 uppercase tracking-wider">
-              <Lock className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Segurança e Acessos</span>
-            </h4>
-
-            {onOpenApprovals && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenApprovals();
-                }}
-                className="w-full p-2.5 rounded-lg bg-indigo-600/10 hover:bg-indigo-600/20 text-indigo-200 border border-indigo-500/30 text-xs font-medium flex items-center justify-between transition-colors"
-              >
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>Painel de Aprovações de Usuários</span>
-                </div>
-                {pendingApprovalsCount > 0 ? (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-slate-950 animate-pulse">
-                    {pendingApprovalsCount} pendente{pendingApprovalsCount > 1 ? 's' : ''}
-                  </span>
-                ) : (
-                  <span className="text-[11px] text-indigo-400 font-semibold">Gerenciar</span>
-                )}
-              </button>
-            )}
+          {/* 5. Segurança & Acesso */}
+          <div className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden divide-y divide-slate-100">
+            <div className="px-4 py-2.5 bg-slate-50/70 flex items-center gap-2">
+              <Lock className="w-3.5 h-3.5 text-[#6332ec]" />
+              <span className="text-[11px] font-extrabold text-slate-600 uppercase tracking-wider">
+                Segurança & Acesso
+              </span>
+            </div>
 
             <button
               type="button"
               onClick={() => setIsChangePinOpen(true)}
-              className="w-full p-2.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/80 text-xs font-medium flex items-center justify-between transition-colors"
+              className="w-full px-4 py-3 hover:bg-slate-50 flex items-center justify-between transition-colors cursor-pointer"
             >
-              <div className="flex items-center gap-2">
-                <KeyRound className="w-3.5 h-3.5 text-indigo-400" />
-                <span>Alterar Código de 6 Dígitos</span>
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                  <KeyRound className="w-4 h-4" />
+                </div>
+                <span className="font-bold text-slate-800">Alterar Código de 6 Dígitos</span>
               </div>
-              <span className="text-[11px] text-indigo-400 font-semibold">Modificar</span>
+              <ChevronRight className="w-4 h-4 text-slate-400" />
             </button>
 
             {isBioSupported && (
               <button
                 type="button"
                 onClick={handleToggleBiometrics}
-                className="w-full p-2.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/80 text-xs font-medium flex items-center justify-between transition-colors"
+                className="w-full px-4 py-3 hover:bg-slate-50 flex items-center justify-between transition-colors cursor-pointer"
               >
-                <div className="flex items-center gap-2">
-                  <Fingerprint className="w-3.5 h-3.5 text-purple-400" />
-                  <span>Desbloqueio por Biometria (Digital / Face ID)</span>
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-purple-50 text-[#6332ec] flex items-center justify-center">
+                    <Fingerprint className="w-4 h-4" />
+                  </div>
+                  <span className="font-bold text-slate-800">Desbloqueio por Digital</span>
                 </div>
                 <span
-                  className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
+                  className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
                     isBioEnabled
-                      ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
-                      : 'bg-slate-700 text-slate-400 border-slate-600'
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      : 'bg-slate-100 text-slate-500'
                   }`}
                 >
                   {isBioEnabled ? 'Ativada' : 'Desativada'}
@@ -715,7 +684,41 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </button>
             )}
 
-            {/* Informações, Dicas & Guia do App */}
+            {isAdmin && onOpenApprovals && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenApprovals();
+                }}
+                className="w-full px-4 py-3 hover:bg-amber-50/50 flex items-center justify-between transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                    <ShieldCheck className="w-4 h-4" />
+                  </div>
+                  <span className="font-bold text-slate-800">👑 Gestão de Contas & Usuários</span>
+                </div>
+                {pendingApprovalsCount > 0 ? (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white animate-pulse">
+                    {pendingApprovalsCount} pendente(s)
+                  </span>
+                ) : (
+                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                )}
+              </button>
+            )}
+          </div>
+
+          {/* 6. Sobre, Dicas & Suporte */}
+          <div className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden divide-y divide-slate-100">
+            <div className="px-4 py-2.5 bg-slate-50/70 flex items-center gap-2">
+              <Info className="w-3.5 h-3.5 text-[#6332ec]" />
+              <span className="text-[11px] font-extrabold text-slate-600 uppercase tracking-wider">
+                Informações & Suporte
+              </span>
+            </div>
+
             {onOpenAppInfo && (
               <button
                 type="button"
@@ -723,19 +726,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onClose();
                   onOpenAppInfo();
                 }}
-                className="w-full p-2.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-indigo-500/30 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
+                className="w-full px-4 py-3 hover:bg-slate-50 flex items-center justify-between transition-colors cursor-pointer"
               >
-                <div className="flex items-center gap-2">
-                  <Info className="w-3.5 h-3.5 text-sky-400" />
-                  <span>Informações, Dicas & Guia do App</span>
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
+                    <Info className="w-4 h-4" />
+                  </div>
+                  <span className="font-bold text-slate-800">Informações, Dicas & Guia do App</span>
                 </div>
-                <span className="text-[10px] text-sky-300 bg-sky-500/15 px-2 py-0.5 rounded-full font-bold border border-sky-500/30">
-                  Ver
-                </span>
+                <ChevronRight className="w-4 h-4 text-slate-400" />
               </button>
             )}
 
-            {/* What's New / Novidades da Versão */}
             {onOpenWhatsNew && (
               <button
                 type="button"
@@ -743,117 +745,80 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onClose();
                   onOpenWhatsNew();
                 }}
-                className="w-full p-2.5 rounded-lg bg-gradient-to-r from-purple-900/40 to-indigo-900/40 hover:from-purple-900/60 hover:to-indigo-900/60 text-slate-200 border border-purple-500/40 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
+                className="w-full px-4 py-3 hover:bg-slate-50 flex items-center justify-between transition-colors cursor-pointer"
               >
-                <div className="flex items-center gap-2">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                  <span>Novidades da Versão (O que há de novo)</span>
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                    <Sparkles className="w-4 h-4" />
+                  </div>
+                  <span className="font-bold text-slate-800">Novidades da Versão</span>
                 </div>
-                <span className="text-[10px] text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded-full font-bold border border-amber-500/30">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-[#6332ec] border border-purple-200">
                   v{APP_VERSION}
                 </span>
               </button>
             )}
 
-            {/* Central de Erros & Diagnóstico TI */}
             <button
               type="button"
               onClick={() => setIsErrorLogOpen(true)}
-              className="w-full p-2.5 rounded-lg bg-purple-950/40 hover:bg-purple-900/50 text-purple-200 border border-purple-800/50 text-xs font-medium flex items-center justify-between transition-colors cursor-pointer"
+              className="w-full px-4 py-3 hover:bg-slate-50 flex items-center justify-between transition-colors cursor-pointer"
             >
-              <div className="flex items-center gap-2">
-                <Terminal className="w-3.5 h-3.5 text-purple-400" />
-                <span>Central de Erros & Diagnóstico TI</span>
-              </div>
-              <span className="text-[10px] text-purple-300 bg-purple-900/60 px-2 py-0.5 rounded-full font-mono font-bold">
-                Logs & Suporte
-              </span>
-            </button>
-
-            {/* Exclusive Admin Section: Lucas Alencar */}
-            {isAdmin && onOpenApprovals && (
-              <div className="pt-2 border-t border-purple-900/40 space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-amber-400 flex items-center gap-1.5 uppercase tracking-wider">
-                    👑 Painel Admin (Lucas)
-                  </span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold">
-                    Acesso Total
-                  </span>
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
+                  <Terminal className="w-4 h-4" />
                 </div>
-                <button
-                  type="button"
-                  onClick={onOpenApprovals}
-                  className="w-full p-2.5 rounded-lg bg-gradient-to-r from-amber-600/30 to-purple-600/30 hover:from-amber-600/40 hover:to-purple-600/40 text-white border border-amber-500/40 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
-                >
-                  <div className="flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-amber-400" />
-                    <span>Gestão de Contas & Usuários</span>
-                  </div>
-                  {pendingApprovalsCount > 0 ? (
-                    <span className="bg-rose-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full animate-pulse">
-                      {pendingApprovalsCount} pendente(s)
-                    </span>
-                  ) : (
-                    <span className="text-slate-400 text-[11px] font-normal">Abrir painel</span>
-                  )}
-                </button>
+                <span className="font-bold text-slate-800">Central de Erros & Diagnóstico TI</span>
               </div>
-            )}
+              <ChevronRight className="w-4 h-4 text-slate-400" />
+            </button>
           </div>
 
-          {/* Firebase Cloud Sync Section */}
-          <div className="pt-3 border-t border-slate-800 space-y-2">
+          {/* 7. Nuvem Firebase & Backup */}
+          <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-3">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-bold text-slate-300 flex items-center gap-1.5 uppercase tracking-wider">
-                <Cloud className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Nuvem Firebase Firestore</span>
-              </h4>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold">
-                {isFirebaseConnected ? 'Conectado & Salvo' : 'Conectando...'}
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <Cloud className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-slate-900 text-xs">Nuvem & Backup</h3>
+                  <p className="text-[10px] text-slate-500">Firebase Firestore + cópia local</p>
+                </div>
+              </div>
+              <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">
+                {isFirebaseConnected ? 'Conectado' : 'Conectando...'}
               </span>
             </div>
-            <p className="text-[11px] text-slate-400 leading-relaxed">
-              Todos os seus registros (despesas, parcelamentos e contas fixas) são gravados automaticamente e permanentemente na nuvem.
-            </p>
+
             {onForceSyncFirebase && (
               <button
                 type="button"
                 onClick={handleManualSync}
                 disabled={isSyncing}
-                className="w-full p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                className="w-full py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
               >
-                <CloudCheck className={`w-3.5 h-3.5 text-emerald-400 ${isSyncing ? 'animate-spin' : ''}`} />
-                <span>{isSyncing ? 'Gravando no Firebase...' : 'Confirmar & Gravar no Firebase Agora'}</span>
+                <CloudCheck className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
+                <span>{isSyncing ? 'Sincronizando...' : 'Sincronizar com a Nuvem Agora'}</span>
               </button>
             )}
-          </div>
-
-          {/* Backup Section */}
-          <div className="pt-3 border-t border-slate-800 space-y-2.5">
-            <h4 className="text-xs font-bold text-slate-300 flex items-center gap-1.5 uppercase tracking-wider">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Backup e Dados</span>
-            </h4>
 
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={onExportBackupJSON}
-                className="p-2.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/80 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
-                title="Baixar cópia de segurança completa em JSON"
+                className="py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5 text-indigo-400" />
+                <Download className="w-3.5 h-3.5 text-[#6332ec]" />
                 <span>Exportar JSON</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="p-2.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/80 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
-                title="Restaurar backup a partir de arquivo JSON"
+                className="py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
-                <Upload className="w-3.5 h-3.5 text-emerald-400" />
+                <Upload className="w-3.5 h-3.5 text-emerald-600" />
                 <span>Restaurar JSON</span>
               </button>
               <input
@@ -865,19 +830,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               />
             </div>
 
-            <div className="pt-2 flex items-center justify-end">
+            <div className="pt-2 border-t border-slate-100 flex items-center justify-end">
               {!confirmClear ? (
                 <button
                   type="button"
                   onClick={() => setConfirmClear(true)}
-                  className="text-xs text-rose-400 hover:text-rose-300 flex items-center gap-1 transition-colors"
+                  className="text-[11px] font-semibold text-rose-500 hover:text-rose-600 flex items-center gap-1 transition-colors cursor-pointer"
                 >
-                  <Trash2 className="w-3 h-3" />
+                  <Trash2 className="w-3.5 h-3.5" />
                   <span>Zerar todos os dados</span>
                 </button>
               ) : (
-                <div className="flex items-center gap-1">
-                  <span className="text-[11px] text-rose-400">Tem certeza que deseja apagar tudo?</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] text-rose-600 font-semibold">Apagar tudo?</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -885,14 +850,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       setConfirmClear(false);
                       onClose();
                     }}
-                    className="text-xs font-bold text-rose-400 hover:underline px-1"
+                    className="text-xs font-black text-rose-600 hover:underline px-1 cursor-pointer"
                   >
                     Sim, zerar
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmClear(false)}
-                    className="text-xs text-slate-400 hover:text-white px-1"
+                    className="text-xs text-slate-500 hover:text-slate-800 px-1 cursor-pointer"
                   >
                     Cancelar
                   </button>

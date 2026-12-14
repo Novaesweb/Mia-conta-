@@ -15,6 +15,7 @@ import {
   Clock,
   Eye,
   EyeOff,
+  BookOpen,
 } from 'lucide-react';
 import { Expense } from '../types';
 import {
@@ -25,8 +26,9 @@ import {
   formatISODateToBR,
   IMPACT_AND_MOTIVATIONAL_PHRASES,
   MORNING_REMINDER_PHRASES,
+  FAITH_AND_WISDOM_PHRASES,
 } from '../lib/constants';
-import { notifyFunnyOrMotivationalPhrase } from '../lib/notifications';
+import { notifyFunnyOrMotivationalPhrase, getDaysUntilDueDate, sendBrowserNotification, playNotificationSound } from '../lib/notifications';
 import toast from 'react-hot-toast';
 
 interface FintechAiInsightCardProps {
@@ -59,6 +61,10 @@ export const FintechAiInsightCard: React.FC<FintechAiInsightCardProps> = ({
     Math.floor(Math.random() * MORNING_REMINDER_PHRASES.length)
   );
 
+  const [faithPhraseIndex, setFaithPhraseIndex] = useState<number>(() =>
+    Math.floor(Math.random() * FAITH_AND_WISDOM_PHRASES.length)
+  );
+
   // Time calculations
   const now = new Date();
   const currentHour = now.getHours();
@@ -77,25 +83,34 @@ export const FintechAiInsightCard: React.FC<FintechAiInsightCardProps> = ({
   const totalAmount = pendingTotal + paidTotal;
   const overdueExpenses = expenses.filter((e) => isOverdue(e.dueDate, e.status));
   const dueTodayExpenses = expenses.filter((e) => isDueToday(e.dueDate) && e.status === 'pending');
+  const dueSoon3DaysExpenses = pendingExpenses.filter((e) => {
+    const days = getDaysUntilDueDate(e.dueDate);
+    return days > 0 && days <= 3;
+  });
   const installmentCount = expenses.filter((e) => e.type === 'installment').length;
 
   const displayAmount = (val: number) => (hideValues ? '••••••' : formatBRL(val));
 
   // Next upcoming pending bill
   const nextPendingBill = [...pendingExpenses].sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
+  const nextBillDaysLeft = nextPendingBill ? getDaysUntilDueDate(nextPendingBill.dueDate) : null;
 
   const currentPhrase =
     IMPACT_AND_MOTIVATIONAL_PHRASES[randomPhraseIndex] || IMPACT_AND_MOTIVATIONAL_PHRASES[0];
   const morningReminder =
     MORNING_REMINDER_PHRASES[morningPhraseIndex] || MORNING_REMINDER_PHRASES[0];
+  const currentFaithPhrase =
+    FAITH_AND_WISDOM_PHRASES[faithPhraseIndex] || FAITH_AND_WISDOM_PHRASES[0];
 
-  // Auto-rotate insights every 6 seconds smoothly
+  const TOTAL_SLIDES = 4;
+
+  // Auto-rotate insights every 7 seconds smoothly
   useEffect(() => {
     if (isPaused) return;
 
     const timer = setInterval(() => {
-      setCurrentIndex((prev) => (prev + 1) % 3);
-    }, 6000);
+      setCurrentIndex((prev) => (prev + 1) % TOTAL_SLIDES);
+    }, 7000);
 
     return () => clearInterval(timer);
   }, [isPaused]);
@@ -119,11 +134,31 @@ export const FintechAiInsightCard: React.FC<FintechAiInsightCardProps> = ({
   };
 
   const handleNext = () => {
-    handleGoToIndex((currentIndex + 1) % 3);
+    handleGoToIndex((currentIndex + 1) % TOTAL_SLIDES);
   };
 
   const handlePrev = () => {
-    handleGoToIndex((currentIndex - 1 + 3) % 3);
+    handleGoToIndex((currentIndex - 1 + TOTAL_SLIDES) % TOTAL_SLIDES);
+  };
+
+  const handleShuffleFaith = () => {
+    setIsPaused(true);
+    const nextIdx = (faithPhraseIndex + 1 + Math.floor(Math.random() * (FAITH_AND_WISDOM_PHRASES.length - 1))) % FAITH_AND_WISDOM_PHRASES.length;
+    setFaithPhraseIndex(nextIdx);
+    if (pauseTimeoutRef.current) clearTimeout(pauseTimeoutRef.current);
+    pauseTimeoutRef.current = setTimeout(() => setIsPaused(false), 9000);
+  };
+
+  const handleNotifyFaith = () => {
+    playNotificationSound('morning');
+    sendBrowserNotification(`🙏 Palavra do Dia (${currentFaithPhrase.reference})`, {
+      body: currentFaithPhrase.text,
+      tag: `faith-${Date.now()}`,
+    });
+    toast(`${currentFaithPhrase.text} (${currentFaithPhrase.reference})`, {
+      icon: '🙏',
+      duration: 5000,
+    });
   };
 
   const handleShufflePhrase = () => {
@@ -191,6 +226,48 @@ export const FintechAiInsightCard: React.FC<FintechAiInsightCardProps> = ({
                     className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-rose-600 hover:text-rose-700 transition-colors group cursor-pointer"
                   >
                     <span>Ver contas atrasadas</span>
+                    <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        }
+
+        // Priority 1.5: Bills due TODAY or within the next 3 days
+        if (dueTodayExpenses.length > 0 || dueSoon3DaysExpenses.length > 0) {
+          const urgentList = dueTodayExpenses.length > 0 ? dueTodayExpenses : dueSoon3DaysExpenses;
+          const urgentTotal = urgentList.reduce((s, e) => s + e.amount, 0);
+          const isTodayAlert = dueTodayExpenses.length > 0;
+          return (
+            <div className="animate-in fade-in duration-200">
+              <div className="mb-1.5 flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+                  <Clock className="w-3 h-3 text-amber-600" />
+                  <span>{isTodayAlert ? 'Vence Hoje!' : 'Vence em Breve (3 dias)'}</span>
+                </span>
+              </div>
+              <h3 className="text-base sm:text-lg font-black text-slate-900 leading-snug tracking-tight">
+                {isTodayAlert
+                  ? `Atenção: ${dueTodayExpenses.length} conta${dueTodayExpenses.length > 1 ? 's vencem' : ' vence'} HOJE! ⏰`
+                  : `Fique ligado: ${dueSoon3DaysExpenses.length} conta${dueSoon3DaysExpenses.length > 1 ? 's vencem' : ' vence'} nos próximos 3 dias! 📅`}
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed font-medium">
+                Total próximo: <strong className="text-amber-700">{displayAmount(urgentTotal)}</strong>.
+                {urgentList[0] && (
+                  <span className="block mt-0.5 text-slate-700">
+                    📌 Destaque: <strong>{urgentList[0].description}</strong> ({displayAmount(urgentList[0].amount)}) — {formatISODateToBR(urgentList[0].dueDate)}.
+                  </span>
+                )}
+              </p>
+              <div className="flex flex-wrap items-center gap-3 mt-3">
+                {onFilterPending && (
+                  <button
+                    type="button"
+                    onClick={onFilterPending}
+                    className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-amber-700 hover:text-amber-800 transition-colors group cursor-pointer"
+                  >
+                    <span>Ver contas a vencer</span>
                     <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                   </button>
                 )}
@@ -335,7 +412,18 @@ export const FintechAiInsightCard: React.FC<FintechAiInsightCardProps> = ({
               )}
               {nextPendingBill && (
                 <span className="block mt-1 text-slate-700">
-                  📌 Próximo vencimento: <strong>{nextPendingBill.description}</strong> ({displayAmount(nextPendingBill.amount)}) em {formatISODateToBR(nextPendingBill.dueDate)}.
+                  📌 Próximo vencimento: <strong>{nextPendingBill.description}</strong> ({displayAmount(nextPendingBill.amount)}) em {formatISODateToBR(nextPendingBill.dueDate)}
+                  {nextBillDaysLeft !== null && (
+                    <span className="ml-1 font-bold text-[#6332ec]">
+                      ({nextBillDaysLeft < 0
+                        ? `atrasada há ${Math.abs(nextBillDaysLeft)} dia(s)`
+                        : nextBillDaysLeft === 0
+                        ? 'vence hoje!'
+                        : nextBillDaysLeft === 1
+                        ? 'vence amanhã!'
+                        : `faltam ${nextBillDaysLeft} dias`})
+                    </span>
+                  )}.
                 </span>
               )}
             </p>
@@ -357,9 +445,53 @@ export const FintechAiInsightCard: React.FC<FintechAiInsightCardProps> = ({
       }
 
       // -------------------------------------------------------------
-      // Insight 3: Pílula de Humor & Motivação (Mais de 80 Frases)
+      // Insight 3: Palavra de Fé & Sabedoria (Frases Evangélicas)
       // -------------------------------------------------------------
-      case 2:
+      case 2: {
+        return (
+          <div className="animate-in fade-in duration-200">
+            <div className="mb-1.5 flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+                <BookOpen className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Palavra de Fé & Sabedoria</span>
+              </span>
+              <span className="text-[10px] font-bold text-slate-500">
+                {currentFaithPhrase.reference}
+              </span>
+            </div>
+            <h3 className="text-base sm:text-lg font-black text-slate-900 leading-snug tracking-tight">
+              &ldquo;{currentFaithPhrase.text}&rdquo;
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-500 mt-1.5 leading-relaxed font-medium">
+              Que Deus abençoe suas finanças, seu trabalho e traga paz para o seu lar! 🙏✨
+            </p>
+
+            <div className="flex flex-wrap items-center gap-2 mt-3">
+              <button
+                type="button"
+                onClick={handleShuffleFaith}
+                className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl transition-all active:scale-95 cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Nova Palavra</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleNotifyFaith}
+                className="inline-flex items-center gap-1 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-xl transition-all active:scale-95 cursor-pointer"
+              >
+                <span>Receber Notificação</span>
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      // -------------------------------------------------------------
+      // Insight 4: Pílula de Humor & Motivação (Mais de 80 Frases)
+      // -------------------------------------------------------------
+      case 3:
       default: {
         return (
           <div className="animate-in fade-in duration-200">
@@ -443,14 +575,14 @@ export const FintechAiInsightCard: React.FC<FintechAiInsightCardProps> = ({
             <ChevronLeft className="w-4 h-4 stroke-[2.5]" />
           </button>
 
-          {/* Clickable 1 de 3 Badge: Cycles to next tip when clicked */}
+          {/* Clickable 1 de 4 Badge: Cycles to next tip when clicked */}
           <button
             type="button"
             onClick={handleNext}
             className="px-2.5 py-0.5 rounded-full bg-purple-100/90 hover:bg-purple-200 text-[#6332ec] text-xs font-black transition-all cursor-pointer shadow-2xs active:scale-95"
-            title="Clique para alternar entre as 3 dicas (muda automaticamente)"
+            title="Clique para alternar entre as 4 dicas (muda automaticamente)"
           >
-            {currentIndex + 1} de 3
+            {currentIndex + 1} de {TOTAL_SLIDES}
           </button>
 
           <button
@@ -464,7 +596,7 @@ export const FintechAiInsightCard: React.FC<FintechAiInsightCardProps> = ({
 
           {/* Dots Indicator: Click any dot to view that insight */}
           <div className="flex items-center gap-1 ml-1">
-            {[0, 1, 2].map((dotIdx) => (
+            {[0, 1, 2, 3].map((dotIdx) => (
               <button
                 key={dotIdx}
                 type="button"
@@ -474,7 +606,7 @@ export const FintechAiInsightCard: React.FC<FintechAiInsightCardProps> = ({
                     ? 'w-5 bg-[#6332ec] shadow-xs'
                     : 'w-2 bg-slate-200 hover:bg-purple-300'
                 }`}
-                title={`Ir para dica ${dotIdx + 1} de 3`}
+                title={`Ir para dica ${dotIdx + 1} de ${TOTAL_SLIDES}`}
               />
             ))}
           </div>
