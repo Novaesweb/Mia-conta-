@@ -77,11 +77,10 @@ import { CalendarView } from './components/CalendarView';
 import { SettingsModal } from './components/SettingsModal';
 import { ApprovalPanelModal } from './components/ApprovalPanelModal';
 import { DueRemindersModal } from './components/DueRemindersModal';
-import { PWAInstallModal } from './components/PWAInstallModal';
 import { WhatsNewModal, WHATS_NEW_STORAGE_KEY } from './components/WhatsNewModal';
+import { AppInfoModal } from './components/AppInfoModal';
 import { DeleteInstallmentConfirmModal } from './components/DeleteInstallmentConfirmModal';
 import { NotificationPermissionPrompt } from './components/NotificationPermissionPrompt';
-import { usePWAInstall } from './lib/usePWAInstall';
 import {
   notifyBillAdded,
   notifyBillPaid,
@@ -92,6 +91,8 @@ import {
   formatDisplayDate,
 } from './lib/notifications';
 import { formatBRL } from './lib/constants';
+import { AppUpdateInfo, checkForAppUpdate } from './lib/appUpdater';
+import { initAndroidStatusBar, registerAndroidBackButton } from './lib/androidNative';
 
 export default function App() {
   // Session & Authentication State
@@ -115,8 +116,20 @@ export default function App() {
   const [accountRequests, setAccountRequests] = useState<AccountRequest[]>([]);
   const [isApprovalPanelOpen, setIsApprovalPanelOpen] = useState(false);
   const [isRemindersModalOpen, setIsRemindersModalOpen] = useState(false);
-  const [isPWAInstallModalOpen, setIsPWAInstallModalOpen] = useState(false);
-  const { isInstalled: isPWAInstalled } = usePWAInstall();
+  const [isAppInfoOpen, setIsAppInfoOpen] = useState(false);
+  const [appUpdateInfo, setAppUpdateInfo] = useState<AppUpdateInfo | null>(null);
+  const [isUpdateBannerDismissed, setIsUpdateBannerDismissed] = useState(false);
+
+  useEffect(() => {
+    initAndroidStatusBar();
+    checkForAppUpdate()
+      .then((info) => {
+        setAppUpdateInfo(info);
+      })
+      .catch(() => {
+        // Silent background check
+      });
+  }, []);
   const prevPendingCountRef = useRef<number>(0);
 
   // Current Month Navigation (YYYY-MM)
@@ -1274,6 +1287,55 @@ export default function App() {
 
   const [filterStatusOverride, setFilterStatusOverride] = useState<FilterStatus | null>(null);
 
+  // Native Android Back Button handler: close open modals before minimizing app
+  useEffect(() => {
+    return registerAndroidBackButton(() => {
+      if (isAppInfoOpen) {
+        setIsAppInfoOpen(false);
+        return true;
+      }
+      if (isWhatsNewOpen) {
+        setIsWhatsNewOpen(false);
+        return true;
+      }
+      if (deletingExpense) {
+        setDeletingExpense(null);
+        return true;
+      }
+      if (isExpenseModalOpen) {
+        setIsExpenseModalOpen(false);
+        setEditingExpense(null);
+        return true;
+      }
+      if (isSettingsModalOpen) {
+        setIsSettingsModalOpen(false);
+        return true;
+      }
+      if (isApprovalPanelOpen) {
+        setIsApprovalPanelOpen(false);
+        return true;
+      }
+      if (isRemindersModalOpen) {
+        setIsRemindersModalOpen(false);
+        return true;
+      }
+      if (activeTab !== 'overview') {
+        setActiveTab('overview');
+        return true;
+      }
+      return false;
+    });
+  }, [
+    isAppInfoOpen,
+    isWhatsNewOpen,
+    deletingExpense,
+    isExpenseModalOpen,
+    isSettingsModalOpen,
+    isApprovalPanelOpen,
+    isRemindersModalOpen,
+    activeTab,
+  ]);
+
   return (
     <div className="min-h-screen bg-[#f6f7fb] text-slate-800 flex flex-col selection:bg-purple-600 selection:text-white pb-24 sm:pb-28">
       {!isUnlocked ? (
@@ -1303,15 +1365,45 @@ export default function App() {
               pendingRequestsCount={pendingRequestsCount}
               dueRemindersCount={remindersData.totalUpcomingCount}
               isFirebaseConnected={isFirebaseConnected}
-              isPWAInstalled={isPWAInstalled}
               hideValues={hideValues}
               onToggleHideValues={handleToggleHideValues}
               onOpenReminders={() => setIsRemindersModalOpen(true)}
               onOpenApprovals={() => setIsApprovalPanelOpen(true)}
               onOpenSettings={() => setIsSettingsModalOpen(true)}
-              onOpenInstallModal={() => setIsPWAInstallModalOpen(true)}
+              onOpenAppInfo={() => setIsAppInfoOpen(true)}
               onLockApp={handleLockApp}
             />
+
+            {/* Automatic App Update Available Banner */}
+            {appUpdateInfo?.hasUpdate && !isUpdateBannerDismissed && (
+              <div className="rounded-2xl bg-gradient-to-r from-[#5b21b6] to-[#6332ec] text-white px-3.5 py-2.5 shadow-md shadow-purple-600/20 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold leading-tight">
+                    Nova atualização disponível (v{appUpdateInfo.latestVersion})
+                  </p>
+                  <p className="text-[11px] text-purple-100 truncate">
+                    Toque para atualizar o app sem perder seus dados.
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setIsSettingsModalOpen(true)}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-[11px] transition-colors cursor-pointer"
+                  >
+                    Atualizar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsUpdateBannerDismissed(true)}
+                    className="px-2 py-1.5 rounded-xl text-purple-200 hover:text-white text-xs font-bold cursor-pointer"
+                    aria-label="Fechar aviso de atualização"
+                  >
+                    ×
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* 1. Purple Hero Card: Month dropdown, Circular 12% progress, Total previsto, Pago, A pagar, Limite mensal */}
             <FintechHeroCard
@@ -1428,6 +1520,9 @@ export default function App() {
             hideValues={hideValues}
             onToggleHideValues={handleToggleHideValues}
             onOpenWhatsNew={() => setIsWhatsNewOpen(true)}
+            onOpenAppInfo={() => setIsAppInfoOpen(true)}
+            initialUpdateInfo={appUpdateInfo}
+            onUpdateInfoChange={setAppUpdateInfo}
           />
 
           <ApprovalPanelModal
@@ -1444,11 +1539,6 @@ export default function App() {
             onTogglePay={handleToggleStatus}
             hideValues={hideValues}
             onToggleHideValues={handleToggleHideValues}
-          />
-
-          <PWAInstallModal
-            isOpen={isPWAInstallModalOpen}
-            onClose={() => setIsPWAInstallModalOpen(false)}
           />
 
           {/* Modal de Confirmação e Escolha de Exclusão de Parcelas */}
@@ -1471,6 +1561,13 @@ export default function App() {
         onClose={() => setIsWhatsNewOpen(false)}
         hideValues={hideValues}
         onToggleHideValues={handleToggleHideValues}
+      />
+
+      {/* App Info, Financial Tips & Quick Guide Modal */}
+      <AppInfoModal
+        isOpen={isAppInfoOpen}
+        onClose={() => setIsAppInfoOpen(false)}
+        onOpenUpdates={() => setIsSettingsModalOpen(true)}
       />
 
       <NotificationPermissionPrompt />

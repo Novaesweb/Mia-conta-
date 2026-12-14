@@ -24,6 +24,21 @@ allprojects {
     }
 }
 
+subprojects {
+    afterEvaluate { proj ->
+        def runningJava = JavaLanguageVersion.of(JavaVersion.current().majorVersion.toInteger())
+        if (proj.plugins.hasPlugin('java') || proj.extensions.findByName('java') != null) {
+            proj.extensions.configure(org.gradle.api.plugins.JavaPluginExtension) { javaExt ->
+                javaExt.toolchain.languageVersion.set(runningJava)
+            }
+        }
+        def kotlinExt = proj.extensions.findByName('kotlin')
+        if (kotlinExt != null && kotlinExt.metaClass.respondsTo(kotlinExt, 'jvmToolchain', int)) {
+            kotlinExt.jvmToolchain(JavaVersion.current().majorVersion.toInteger())
+        }
+    }
+}
+
 task clean(type: Delete) {
     delete rootProject.buildDir
 }

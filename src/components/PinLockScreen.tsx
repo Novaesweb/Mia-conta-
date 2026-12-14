@@ -38,10 +38,11 @@ import {
 import { logAppError, ERROR_CODES } from '../lib/errorLogger';
 import { BiometricsActivationModal } from './BiometricsActivationModal';
 import { ErrorLogModal } from './ErrorLogModal';
-import { usePWAInstall } from '../lib/usePWAInstall';
-import { PWAInstallModal } from './PWAInstallModal';
+import { AppInfoModal } from './AppInfoModal';
 import appLogoImg from '../assets/app-logo.png';
+import { APP_VERSION } from '../lib/appVersion';
 import toast from 'react-hot-toast';
+import { Info } from 'lucide-react';
 
 interface PinLockScreenProps {
   onUnlocked: (isAdmin?: boolean, user?: { id: string; name: string; whatsapp: string }) => void;
@@ -61,10 +62,8 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
     pendingUnlock: () => void;
   } | null>(null);
 
-  // PWA Install State & Modal
-  const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
   const [isErrorLogOpen, setIsErrorLogOpen] = useState(false);
-  const { isInstallable, install } = usePWAInstall();
+  const [isInfoModalOpen, setIsInfoModalOpen] = useState(false);
 
   // Auto-subscribe to Firestore on Login Screen
   useEffect(() => {
@@ -120,18 +119,6 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
   const handleRegConfirmPinChange = (val: string) => {
     const digitsOnly = val.replace(/\D/g, '').slice(0, 6);
     setRegConfirmPin(digitsOnly);
-  };
-
-  // Quick Install Handler from Login Screen
-  const handleInstallClick = async () => {
-    if (isInstallable) {
-      const res = await install();
-      if (res === 'accepted') {
-        toast.success('Aplicativo instalado no celular com sucesso!', { icon: '📱' });
-        return;
-      }
-    }
-    setIsInstallModalOpen(true);
   };
 
   // Verify entered 6-digit PIN
@@ -393,69 +380,32 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 h-[100dvh] max-h-[100dvh] w-full bg-[#fbfaff] flex flex-col items-center justify-between p-3 sm:p-4 selection:bg-purple-600 selection:text-white overflow-hidden select-none">
-      {/* Top Purple Waves (fixed decorative background) */}
-      <div className="absolute top-0 left-0 right-0 h-24 sm:h-32 overflow-hidden pointer-events-none z-0">
-        <svg
-          viewBox="0 0 500 150"
-          preserveAspectRatio="none"
-          className="w-full h-full text-[#4a12ba] opacity-95"
-        >
-          <path
-            d="M0,0 L500,0 L500,28 C380,85 290,15 160,70 C70,110 0,100 0,100 Z"
-            fill="currentColor"
-          />
-        </svg>
-        <svg
-          viewBox="0 0 500 150"
-          preserveAspectRatio="none"
-          className="w-full h-full text-[#6b2bf0] opacity-80 absolute top-0 left-0"
-        >
-          <path
-            d="M0,0 L500,0 L500,10 C360,65 260,25 140,75 C50,115 0,70 0,70 Z"
-            fill="currentColor"
-          />
-        </svg>
-      </div>
+    <div className="fixed inset-0 z-50 h-[100dvh] max-h-[100dvh] w-full bg-gradient-to-b from-[#4c1d95] via-[#6332ec] to-[#4c1d95] flex flex-col overflow-hidden select-none">
+      {/* Top Native Android Fintech Hero */}
+      <div className="relative shrink-0 px-5 pt-4 pb-5 sm:pt-6 sm:pb-6 text-white flex flex-col items-center text-center">
+        {/* Top Bar: Version Pill & Info Button */}
+        <div className="w-full max-w-md flex items-center justify-between mb-2">
+          <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-white/15 border border-white/20 text-purple-100 backdrop-blur-sm">
+            Contas em Dia • v{APP_VERSION}
+          </span>
+          <button
+            type="button"
+            onClick={() => setIsInfoModalOpen(true)}
+            className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 text-white active:scale-95 transition-all cursor-pointer"
+            title="Informações e Guia do App"
+          >
+            <Info className="w-3.5 h-3.5" />
+            <span>Informações</span>
+          </button>
+        </div>
 
-      {/* Bottom Purple Waves (fixed decorative background) */}
-      <div className="absolute bottom-0 left-0 right-0 h-20 sm:h-28 overflow-hidden pointer-events-none z-0">
-        <svg
-          viewBox="0 0 500 120"
-          preserveAspectRatio="none"
-          className="w-full h-full text-[#4a12ba] opacity-95"
-        >
-          <path
-            d="M0,70 C130,30 280,105 500,15 L500,120 L0,120 Z"
-            fill="currentColor"
-          />
-        </svg>
-        <svg
-          viewBox="0 0 500 120"
-          preserveAspectRatio="none"
-          className="w-full h-full text-[#6b2bf0] opacity-85 absolute bottom-0 left-0"
-        >
-          <path
-            d="M0,85 C150,45 320,115 500,35 L500,120 L0,120 Z"
-            fill="currentColor"
-          />
-        </svg>
-      </div>
+        {/* Soft Ambient Glow */}
+        <div className="absolute top-6 left-1/2 -translate-x-1/2 w-48 h-48 bg-purple-300/20 rounded-full blur-3xl pointer-events-none" />
 
-      {/* Background Soft Ambient Purple Glows */}
-      <div className="fixed top-16 left-1/2 -translate-x-1/2 w-64 h-64 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="fixed bottom-16 left-1/2 -translate-x-1/2 w-64 h-64 bg-[#6332ec]/10 rounded-full blur-3xl pointer-events-none" />
-
-      {/* Top Spacer to balance perfectly inside 100dvh */}
-      <div className="w-full shrink-0 h-1 sm:h-2" />
-
-      {/* Main Content Container - 100% Centered and Fixed within Viewport */}
-      <div className="relative z-10 w-full max-w-[320px] sm:max-w-[340px] flex flex-col items-center text-center my-auto">
-        {/* Logo Squircle with Padlock Badge (Concept 1: 3D Digital Wallet & Neon Card) */}
-        <div className="relative mb-2 flex justify-center shrink-0">
+        {/* New Logo Squircle with Padlock Badge */}
+        <div className="relative mb-2.5 flex justify-center shrink-0">
           <div className="relative animate-in zoom-in-90 duration-300">
-            {/* Outer dark glossy squircle border */}
-            <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-[20px] sm:rounded-[22px] overflow-hidden shadow-xl shadow-purple-950/30 border-2 border-purple-400/40 bg-[#1d0356] flex items-center justify-center">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-[22px] overflow-hidden shadow-2xl shadow-black/35 border-2 border-white/30 bg-[#4c1d95] flex items-center justify-center">
               <img
                 src={appLogoImg}
                 alt="Contas em Dia"
@@ -466,32 +416,36 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                 }}
               />
             </div>
-
-            {/* Padlock circular badge */}
-            <div className="absolute -bottom-1 -right-1 w-6 h-6 sm:w-6.5 sm:h-6.5 rounded-full bg-white shadow-md shadow-purple-900/30 border-2 border-purple-100 flex items-center justify-center text-[#6332ec]">
-              <Lock className="w-3 h-3 stroke-[2.5]" />
+            <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-emerald-400 shadow-md border-2 border-[#5b21b6] flex items-center justify-center text-slate-950">
+              <Lock className="w-3 h-3 stroke-[2.8]" />
             </div>
           </div>
         </div>
 
         {/* Headings */}
-        <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 leading-tight">
-          Bem-vindo <span className="text-[#6332ec]">de volta!</span>
+        <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white leading-tight">
+          Bem-vindo de volta!
         </h1>
-        <p className="text-[11px] sm:text-xs text-slate-500 mt-1 font-medium max-w-[280px] sm:max-w-xs mx-auto leading-tight">
+        <p className="text-[11px] sm:text-xs text-purple-100/90 mt-1 font-medium max-w-[290px] mx-auto leading-snug">
           {viewMode === 'pin'
-            ? 'Digite seu código de 6 dígitos para acessar sua conta e continuar no controle das suas finanças.'
-            : 'Criar cadastro com código de 6 dígitos para aprovação do administrador.'}
+            ? 'Digite seu código de 6 dígitos ou use sua digital para acessar suas finanças.'
+            : 'Crie seu cadastro com código de 6 dígitos para começar.'}
         </p>
+      </div>
+
+      {/* Elevated Native Android Bottom Sheet */}
+      <div className="relative z-10 flex-1 w-full bg-[#f8f7fc] rounded-t-[30px] shadow-[0_-10px_40px_rgba(15,10,45,0.28)] px-5 pt-4 pb-4 flex flex-col items-center justify-between overflow-y-auto no-scrollbar">
+        <div className="w-10 h-1 rounded-full bg-slate-300/80 mb-2 shrink-0" />
+        <div className="w-full max-w-[330px] flex flex-col items-center text-center my-auto">
 
         {/* ============================================================== */}
         {/* VIEW 1: TECLADO DE 6 DÍGITOS CENTRALIZADO E FIXO               */}
         {/* ============================================================== */}
         {viewMode === 'pin' && (
-          <div className="w-full flex flex-col items-center mt-2.5 animate-in fade-in duration-200">
+          <div className="w-full flex flex-col items-center animate-in fade-in duration-200">
             {/* 6 Digit Display Slots */}
             <div
-              className={`flex items-center justify-center gap-1.5 sm:gap-2 mb-1 transition-transform ${
+              className={`flex items-center justify-center gap-2 mb-1.5 transition-transform ${
                 isPinError ? 'animate-shake' : ''
               }`}
             >
@@ -501,21 +455,21 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                 return (
                   <div
                     key={index}
-                    className={`w-9 h-11 sm:w-10 sm:h-12 rounded-xl border-2 flex items-center justify-center transition-all ${
+                    className={`w-10 h-11 sm:w-11 sm:h-12 rounded-2xl border-2 flex items-center justify-center transition-all ${
                       isPinError
                         ? 'border-rose-400 bg-rose-50'
                         : hasDigit
                         ? 'border-[#6332ec] bg-white shadow-sm shadow-purple-600/20 scale-105'
                         : isCurrent
-                        ? 'border-[#6332ec] bg-purple-50/50 shadow-2xs animate-pulse'
-                        : 'border-purple-200/70 bg-purple-50/30'
+                        ? 'border-[#6332ec]/70 bg-purple-50/70'
+                        : 'border-slate-200 bg-white/80'
                     }`}
                   >
                     <span
-                      className={`rounded-full transition-all ${
+                      className={`rounded-full transition-all duration-150 ${
                         hasDigit
-                          ? 'w-2.5 h-2.5 bg-[#6332ec] shadow-xs'
-                          : 'w-2 h-2 bg-purple-200'
+                          ? 'w-3 h-3 bg-[#6332ec] scale-110'
+                          : 'w-2 h-2 bg-slate-300'
                       }`}
                     />
                   </div>
@@ -524,26 +478,26 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
             </div>
 
             {/* Prompt or Error Message */}
-            <div className="h-5 mb-1 flex items-center justify-center text-[11px]">
+            <div className="h-5 mb-2 flex items-center justify-center text-[11px]">
               {isVerifying ? (
                 <span className="text-[#6332ec] font-bold flex items-center gap-1 animate-pulse">
                   <KeyRound className="w-3 h-3" />
                   Verificando acesso...
                 </span>
               ) : pinErrorMessage ? (
-                <span className="text-rose-600 font-bold flex items-center gap-1 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200 text-[10px]">
+                <span className="text-rose-600 font-bold flex items-center gap-1 bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-200 text-[10px]">
                   <AlertCircle className="w-3 h-3 shrink-0" />
                   {pinErrorMessage}
                 </span>
               ) : (
-                <span className="text-[#6332ec] font-bold tracking-tight">
+                <span className="text-slate-500 font-semibold tracking-tight">
                   Toque nos números para entrar
                 </span>
               )}
             </div>
 
-            {/* Dark Navy-Purple Numeric Keypad */}
-            <div className="w-full grid grid-cols-3 gap-1.5 sm:gap-2 mb-1.5 sm:mb-2">
+            {/* Modern Light Fintech Android Numeric Keypad */}
+            <div className="w-full grid grid-cols-3 gap-2 mb-2.5">
               {keys.map((k, i) => {
                 if (k === 'clear') {
                   return (
@@ -552,7 +506,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                       type="button"
                       onClick={handleClear}
                       disabled={pin.length === 0 || isVerifying}
-                      className="h-10.5 sm:h-12 rounded-xl sm:rounded-2xl bg-[#1a133d] hover:bg-[#251b54] active:bg-[#6332ec] text-purple-200 text-[11px] sm:text-xs font-bold flex items-center justify-center border border-purple-900/30 shadow-sm shadow-purple-950/20 transition-all active:scale-95 disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+                      className="h-12 sm:h-13 rounded-2xl bg-slate-200/75 hover:bg-slate-200 active:bg-[#6332ec] active:text-white text-slate-600 text-xs font-bold flex items-center justify-center transition-all active:scale-95 disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
                     >
                       Limpar
                     </button>
@@ -566,10 +520,10 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                       type="button"
                       onClick={handleBackspace}
                       disabled={pin.length === 0 || isVerifying}
-                      className="h-10.5 sm:h-12 rounded-xl sm:rounded-2xl bg-[#1a133d] hover:bg-[#251b54] active:bg-[#6332ec] text-purple-300 flex items-center justify-center border border-purple-900/30 shadow-sm shadow-purple-950/20 transition-all active:scale-95 disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+                      className="h-12 sm:h-13 rounded-2xl bg-slate-200/75 hover:bg-slate-200 active:bg-[#6332ec] active:text-white text-slate-700 flex items-center justify-center transition-all active:scale-95 disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
                       title="Apagar dígito"
                     >
-                      <Delete className="w-4 h-4 sm:w-5 sm:h-5" />
+                      <Delete className="w-5 h-5" />
                     </button>
                   );
                 }
@@ -580,7 +534,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
                     type="button"
                     onClick={() => handleNumber(k)}
                     disabled={isVerifying}
-                    className="h-10.5 sm:h-12 rounded-xl sm:rounded-2xl bg-[#1a133d] hover:bg-[#251b54] active:bg-[#6332ec] border border-purple-900/30 text-white text-xl sm:text-2xl font-black flex items-center justify-center transition-all active:scale-92 shadow-sm shadow-purple-950/20 cursor-pointer select-none"
+                    className="h-12 sm:h-13 rounded-2xl bg-white hover:bg-purple-50 active:bg-[#6332ec] active:text-white border border-slate-200/90 text-slate-900 text-2xl font-extrabold flex items-center justify-center transition-all active:scale-95 shadow-xs cursor-pointer select-none"
                   >
                     {k}
                   </button>
@@ -588,69 +542,60 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
               })}
             </div>
 
-            {/* 🔐 Biometric Login Button: Entrar com digital / Face ID */}
+            {/* Biometric Login Button */}
             <button
               type="button"
               onClick={handleBiometricLogin}
               disabled={isVerifying}
-              className="w-full max-w-[320px] py-1.5 rounded-xl text-xs font-bold text-[#6332ec] hover:text-[#4d16c9] hover:bg-purple-100/50 active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer mb-1 border border-purple-200/50 bg-purple-50/30 shadow-2xs"
+              className="w-full py-2.5 rounded-2xl text-xs font-bold text-[#6332ec] hover:text-[#4d16c9] bg-purple-100/70 hover:bg-purple-100 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer mb-1.5 border border-purple-200/80"
             >
               <Fingerprint className="w-4 h-4 text-[#6332ec]" />
-              <span>🔐 Entrar com digital</span>
+              <span>Entrar com Biometria</span>
             </button>
 
-            {/* 🔑 Forgot 6-digit PIN button */}
+            {/* Forgot 6-digit PIN button */}
             <button
               type="button"
               onClick={() => setIsForgotModalOpen(true)}
-              className="text-[11px] font-semibold text-[#6332ec] hover:text-[#4d16c9] hover:underline flex items-center justify-center gap-1 py-0.5 cursor-pointer mb-1"
+              className="text-[11px] font-semibold text-slate-500 hover:text-[#6332ec] flex items-center justify-center gap-1 py-1 cursor-pointer mb-2"
             >
               <KeyRound className="w-3.5 h-3.5" />
               <span>Esqueceu seu código de 6 dígitos?</span>
             </button>
 
-            {/* Divider: "ou" */}
-            <div className="flex items-center gap-2.5 w-full mb-1.5">
-              <div className="h-px bg-purple-200/80 flex-1" />
-              <span className="text-[11px] font-bold text-[#6332ec]">ou</span>
-              <div className="h-px bg-purple-200/80 flex-1" />
-            </div>
-
-            {/* Action Buttons - fixed and centered */}
-            <div className="w-full flex flex-col gap-1.5">
-              {/* Button 1: Solid Vibrant Purple */}
+            {/* Action Buttons */}
+            <div className="w-full flex flex-col gap-2">
               <button
                 type="button"
                 onClick={() => {
                   setViewMode('register');
                   setRegSuccessData(null);
                 }}
-                className="w-full py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-[#581edb] to-[#6c28f0] hover:from-[#4d16c9] hover:to-[#5e1fe4] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-md shadow-purple-600/25 active:scale-95 transition-all cursor-pointer"
+                className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-[#581edb] to-[#7c3aed] hover:from-[#4c1d95] hover:to-[#6d28d9] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-md shadow-purple-600/25 active:scale-95 transition-all cursor-pointer"
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 <span>Não tem acesso? Solicitar Cadastro</span>
               </button>
 
-              {/* Button 2: Lavender Border / Frosted */}
-              <button
-                type="button"
-                onClick={handleInstallClick}
-                className="w-full py-2 rounded-xl sm:rounded-2xl border border-purple-300/80 bg-purple-50/50 hover:bg-purple-100/60 text-[#6332ec] text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
-              >
-                <Smartphone className="w-3.5 h-3.5 text-[#6332ec]" />
-                <span>Baixar / Instalar Aplicativo no Celular</span>
-              </button>
-
-              {/* Discreet TI & Error Log Diagnostics Link */}
-              <div className="pt-0.5 flex justify-center">
+              {/* Bottom Discreet Links */}
+              <div className="pt-0.5 flex items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setIsInfoModalOpen(true)}
+                  className="text-[11px] text-slate-500 hover:text-[#6332ec] flex items-center gap-1 transition-colors cursor-pointer py-1 px-2 rounded-lg hover:bg-purple-50 font-semibold"
+                >
+                  <Info className="w-3 h-3" />
+                  <span>Sobre & Dicas</span>
+                </button>
+                <span className="text-slate-300">•</span>
                 <button
                   type="button"
                   onClick={() => setIsErrorLogOpen(true)}
-                  className="text-[10px] text-slate-400 hover:text-[#6332ec] flex items-center gap-1 transition-colors cursor-pointer py-0.5 px-2 rounded-lg hover:bg-purple-50/80 font-medium"
+                  className="text-[11px] text-slate-500 hover:text-[#6332ec] flex items-center gap-1 transition-colors cursor-pointer py-1 px-2 rounded-lg hover:bg-purple-50 font-medium"
                   title="Ver relatório de erros e diagnósticos para a equipe de TI"
                 >
                   <Terminal className="w-3 h-3" />
-                  <span>Central de Erros / Suporte TI</span>
+                  <span>Suporte TI</span>
                 </button>
               </div>
             </div>
@@ -1009,10 +954,10 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
         </div>
       )}
 
-      {/* PWA Install Modal */}
-      <PWAInstallModal
-        isOpen={isInstallModalOpen}
-        onClose={() => setIsInstallModalOpen(false)}
+      {/* App Info & Financial Tips Modal */}
+      <AppInfoModal
+        isOpen={isInfoModalOpen}
+        onClose={() => setIsInfoModalOpen(false)}
       />
 
       {/* Error & TI Diagnostic Logs Modal */}
@@ -1020,6 +965,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({ onUnlocked }) => {
         isOpen={isErrorLogOpen}
         onClose={() => setIsErrorLogOpen(false)}
       />
+      </div>
     </div>
   );
 };

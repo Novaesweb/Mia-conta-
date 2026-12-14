@@ -12,7 +12,9 @@ import {
   Zap,
   CreditCard,
   Edit3,
+  Smartphone,
 } from 'lucide-react';
+import { APP_VERSION } from '../lib/appVersion';
 
 interface WhatsNewModalProps {
   isOpen: boolean;
@@ -21,7 +23,7 @@ interface WhatsNewModalProps {
   onToggleHideValues?: () => void;
 }
 
-export const WHATS_NEW_STORAGE_KEY = 'contas_em_dia_updates_acknowledged_v2_4';
+export const WHATS_NEW_STORAGE_KEY = 'contas_em_dia_updates_acknowledged_android_v1';
 
 export const WhatsNewModal: React.FC<WhatsNewModalProps> = ({
   isOpen,
@@ -41,6 +43,15 @@ export const WhatsNewModal: React.FC<WhatsNewModalProps> = ({
   };
 
   const newFeatures = [
+    {
+      icon: <Smartphone className="w-5 h-5 text-emerald-600" />,
+      bg: 'bg-emerald-50 border-emerald-200 text-emerald-700',
+      title: `App Android Nativo + Atualização Direta (v${APP_VERSION})`,
+      badge: 'Novo App!',
+      badgeColor: 'bg-emerald-600 text-white',
+      description:
+        'Visual renovado no formato Android nativo, nova logo, tela de Informações e verificador automático de atualizações nas Configurações sem perder seus dados!',
+    },
     {
       icon: <CreditCard className="w-5 h-5 text-rose-600" />,
       bg: 'bg-rose-50 border-rose-200 text-rose-700',

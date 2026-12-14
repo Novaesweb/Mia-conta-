@@ -1,9 +1,21 @@
+import { Capacitor } from '@capacitor/core';
+import { LocalNotifications } from '@capacitor/local-notifications';
 import { Expense } from '../types';
 import {
   formatBRL,
   IMPACT_AND_MOTIVATIONAL_PHRASES,
   MORNING_REMINDER_PHRASES,
 } from './constants';
+
+let cachedNativePermission: NotificationPermission = 'default';
+
+if (typeof window !== 'undefined' && Capacitor.isNativePlatform()) {
+  LocalNotifications.checkPermissions()
+    .then((status) => {
+      cachedNativePermission = status.display === 'granted' ? 'granted' : status.display === 'denied' ? 'denied' : 'default';
+    })
+    .catch(() => {});
+}
 
 const NOTIFIED_STORAGE_KEY_PREFIX = 'contas_notified_due_v1_';
 const NOTIFICATION_PERMISSION_REQUESTED_KEY = 'contas_notif_requested_v1';
@@ -190,9 +202,31 @@ export function playNotificationSound(type: 'success' | 'alert' | 'morning' = 's
   }
 }
 
-// Request Browser Notification Permission
+// Request Browser or Native Android Notification Permission
 export async function requestBrowserNotificationPermission(): Promise<NotificationPermission> {
-  if (typeof window === 'undefined' || !('Notification' in window)) {
+  if (typeof window === 'undefined') return 'denied';
+
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const status = await LocalNotifications.requestPermissions();
+      const granted = status.display === 'granted';
+      cachedNativePermission = granted ? 'granted' : 'denied';
+      localStorage.setItem(NOTIFICATION_PERMISSION_REQUESTED_KEY, 'true');
+      if (granted) {
+        const phrase = getRandomPhrase();
+        playNotificationSound('morning');
+        sendBrowserNotification('🔔 Notificações Ativadas com Sucesso!', {
+          body: `Você receberá o Bom Dia diário e avisos 3 dias antes de vencer no seu Android!\n"${phrase.text}"`,
+          tag: 'welcome-notification',
+        });
+      }
+      return cachedNativePermission;
+    } catch {
+      return 'denied';
+    }
+  }
+
+  if (!('Notification' in window)) {
     return 'denied';
   }
   try {
@@ -213,12 +247,20 @@ export async function requestBrowserNotificationPermission(): Promise<Notificati
 }
 
 export function hasAskedNotificationPermission(): boolean {
-  if (typeof window === 'undefined' || !('Notification' in window)) return true;
+  if (typeof window === 'undefined') return true;
+  if (Capacitor.isNativePlatform()) {
+    return cachedNativePermission !== 'default' || !!localStorage.getItem(NOTIFICATION_PERMISSION_REQUESTED_KEY);
+  }
+  if (!('Notification' in window)) return true;
   return Notification.permission !== 'default' || !!localStorage.getItem(NOTIFICATION_PERMISSION_REQUESTED_KEY);
 }
 
 export function getNotificationPermissionStatus(): NotificationPermission | 'unsupported' {
-  if (typeof window === 'undefined' || !('Notification' in window)) {
+  if (typeof window === 'undefined') return 'unsupported';
+  if (Capacitor.isNativePlatform()) {
+    return cachedNativePermission;
+  }
+  if (!('Notification' in window)) {
     return 'unsupported';
   }
   return Notification.permission;
@@ -231,9 +273,29 @@ export interface ExtendedNotificationOptions extends NotificationOptions {
   silent?: boolean;
 }
 
-// Send a System Browser Notification (via ServiceWorker when available so it works with locked screen)
+// Send a System Browser or Native Android Notification
 export function sendBrowserNotification(title: string, options?: ExtendedNotificationOptions): void {
-  if (typeof window === 'undefined' || !('Notification' in window)) return;
+  if (typeof window === 'undefined') return;
+
+  if (Capacitor.isNativePlatform()) {
+    if (cachedNativePermission !== 'granted') return;
+    const notifId = Math.floor(Date.now() % 2147483000);
+    LocalNotifications.schedule({
+      notifications: [
+        {
+          id: notifId,
+          title,
+          body: options?.body || '',
+          schedule: { at: new Date(Date.now() + 250) },
+          sound: undefined,
+          smallIcon: 'ic_launcher',
+        },
+      ],
+    }).catch(() => {});
+    return;
+  }
+
+  if (!('Notification' in window)) return;
 
   if (Notification.permission === 'granted') {
     const notificationOptions: ExtendedNotificationOptions = {
@@ -271,6 +333,23 @@ export function sendBrowserNotification(title: string, options?: ExtendedNotific
 
 // Schedule a 5-second test notification so the user can lock their phone screen and test!
 export function scheduleLockScreenTest(delaySeconds: number = 5): Promise<void> {
+  if (typeof window !== 'undefined' && Capacitor.isNativePlatform()) {
+    const notifId = Math.floor(Date.now() % 2147483000);
+    return LocalNotifications.schedule({
+      notifications: [
+        {
+          id: notifId,
+          title: '📲 Teste de Tela Bloqueada — Contas em Dia',
+          body: 'Notificação nativa Android funcionando perfeitamente mesmo com a tela bloqueada!',
+          schedule: { at: new Date(Date.now() + delaySeconds * 1000) },
+          smallIcon: 'ic_launcher',
+        },
+      ],
+    })
+      .then(() => {})
+      .catch(() => {});
+  }
+
   return new Promise((resolve) => {
     // 1. Tell the service worker to schedule the notification from the background thread
     if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {

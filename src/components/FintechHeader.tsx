@@ -9,6 +9,7 @@ import {
   CloudCheck,
   Eye,
   EyeOff,
+  Info,
 } from 'lucide-react';
 import { AuthSession } from '../types';
 import appLogoImg from '../assets/app-logo.png';
@@ -21,13 +22,12 @@ interface FintechHeaderProps {
   pendingRequestsCount: number;
   dueRemindersCount: number;
   isFirebaseConnected: boolean;
-  isPWAInstalled: boolean;
   hideValues?: boolean;
   onToggleHideValues?: () => void;
   onOpenReminders: () => void;
   onOpenApprovals: () => void;
   onOpenSettings: () => void;
-  onOpenInstallModal: () => void;
+  onOpenAppInfo?: () => void;
   onLockApp: () => void;
 }
 
@@ -39,13 +39,12 @@ export const FintechHeader: React.FC<FintechHeaderProps> = ({
   pendingRequestsCount,
   dueRemindersCount,
   isFirebaseConnected,
-  isPWAInstalled,
   hideValues = false,
   onToggleHideValues,
   onOpenReminders,
   onOpenApprovals,
   onOpenSettings,
-  onOpenInstallModal,
+  onOpenAppInfo,
   onLockApp,
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -178,18 +177,18 @@ export const FintechHeader: React.FC<FintechHeaderProps> = ({
                   </button>
                 )}
 
-                {/* Install App */}
-                {!isPWAInstalled && (
+                {/* App Info & Tips */}
+                {onOpenAppInfo && (
                   <button
                     type="button"
                     onClick={() => {
                       setIsMenuOpen(false);
-                      onOpenInstallModal();
+                      onOpenAppInfo();
                     }}
                     className="w-full text-left px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-purple-50 hover:text-[#6332ec] flex items-center gap-2 transition-colors"
                   >
-                    <Download className="w-4 h-4 text-emerald-600" />
-                    <span>Instalar no Celular</span>
+                    <Info className="w-4 h-4 text-[#6332ec]" />
+                    <span>Informações & Dicas</span>
                   </button>
                 )}
 

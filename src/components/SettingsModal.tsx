@@ -21,12 +21,23 @@ import {
   Terminal,
   Eye,
   EyeOff,
+  RefreshCw,
+  CheckCircle2,
+  ArrowDownToLine,
+  AlertCircle,
+  Info,
 } from 'lucide-react';
+import { APP_VERSION } from '../lib/appVersion';
+import {
+  AppUpdateInfo,
+  checkForAppUpdate,
+  formatBytes,
+  isAndroidNativeApp,
+  triggerAppUpdateDownload,
+} from '../lib/appUpdater';
 import { UserFinancialSettings } from '../types';
 import { ChangePinModal } from './ChangePinModal';
-import { PWAInstallModal } from './PWAInstallModal';
 import { ErrorLogModal } from './ErrorLogModal';
-import { usePWAInstall } from '../lib/usePWAInstall';
 import {
   isBiometricsSupported,
   isBiometricsEnabled,
@@ -59,6 +70,9 @@ interface SettingsModalProps {
   hideValues?: boolean;
   onToggleHideValues?: () => void;
   onOpenWhatsNew?: () => void;
+  onOpenAppInfo?: () => void;
+  initialUpdateInfo?: AppUpdateInfo | null;
+  onUpdateInfoChange?: (info: AppUpdateInfo | null) => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -77,19 +91,68 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   hideValues = false,
   onToggleHideValues,
   onOpenWhatsNew,
+  onOpenAppInfo,
+  initialUpdateInfo = null,
+  onUpdateInfoChange,
 }) => {
   const [income, setIncome] = useState(String(settings.monthlyIncome));
   const [intervalSecs, setIntervalSecs] = useState(String(settings.phraseIntervalSeconds || 60));
   const [showBanner, setShowBanner] = useState(settings.showMotivationalBanner ?? true);
   const [confirmClear, setConfirmClear] = useState(false);
   const [isChangePinOpen, setIsChangePinOpen] = useState(false);
-  const [isPWAInstallOpen, setIsPWAInstallOpen] = useState(false);
   const [isErrorLogOpen, setIsErrorLogOpen] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [notifStatus, setNotifStatus] = useState<string>(() => getNotificationPermissionStatus());
 
   const [isBioSupported, setIsBioSupported] = useState(false);
   const [isBioEnabled, setIsBioEnabled] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(initialUpdateInfo);
+  const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
+  const isNativeAndroid = isAndroidNativeApp();
+
+  useEffect(() => {
+    if (initialUpdateInfo) {
+      setUpdateInfo(initialUpdateInfo);
+    }
+  }, [initialUpdateInfo]);
+
+  const handleCheckUpdates = async (silent = false) => {
+    setIsCheckingUpdate(true);
+    setUpdateError(null);
+    try {
+      const info = await checkForAppUpdate();
+      setUpdateInfo(info);
+      onUpdateInfoChange?.(info);
+      const now = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      setLastCheckedAt(now);
+      if (!silent) {
+        if (info.hasUpdate) {
+          toast.success(`Nova versão v${info.latestVersion} disponível!`, { icon: '🚀' });
+        } else {
+          toast.success(`Seu app já está atualizado (v${info.currentVersion}).`, { icon: '✅' });
+        }
+      }
+    } catch {
+      setUpdateError('Não foi possível conectar ao GitHub para verificar atualizações.');
+      if (!silent) {
+        toast.error('Sem conexão para verificar atualizações.');
+      }
+    } finally {
+      setIsCheckingUpdate(false);
+    }
+  };
+
+  const handleDownloadUpdate = () => {
+    const targetUrl = updateInfo?.downloadUrl || updateInfo?.releasePageUrl;
+    if (!targetUrl) return;
+    toast.success('Iniciando download da atualização! Ao concluir, toque no arquivo para atualizar sem perder seus dados.', {
+      icon: '📲',
+      duration: 6000,
+    });
+    triggerAppUpdateDownload(targetUrl);
+  };
 
   useEffect(() => {
     if (isOpen) {
@@ -98,6 +161,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         setIsBioSupported(supported);
         setIsBioEnabled(isBiometricsEnabled());
       });
+      if (!updateInfo) {
+        handleCheckUpdates(true);
+      }
     }
   }, [isOpen]);
 
@@ -155,8 +221,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     playNotificationSound('morning');
     toast.success('Áudio de notificação reproduzido!', { icon: '🎵' });
   };
-
-  const { isInstalled, isInstallable } = usePWAInstall();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -223,28 +287,106 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Content Body */}
         <div className="p-4 overflow-y-auto space-y-4 no-scrollbar text-xs">
-          {/* App Installation / Download Banner */}
-          <div className="p-3 rounded-xl bg-gradient-to-r from-indigo-950/70 to-emerald-950/70 border border-indigo-500/30 space-y-2">
-            <div className="flex items-center justify-between">
+          {/* App Update Section (GitHub Releases) */}
+          <div
+            className={`p-3 rounded-xl border space-y-2.5 transition-all ${
+              updateInfo?.hasUpdate
+                ? 'bg-gradient-to-r from-emerald-950/80 to-indigo-950/80 border-emerald-500/50 shadow-lg shadow-emerald-950/30'
+                : 'bg-slate-800/60 border-slate-700/70'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-white font-bold">
-                <Smartphone className="w-4 h-4 text-emerald-400" />
-                <span>Aplicativo no Celular / Computador</span>
+                <RefreshCw
+                  className={`w-4 h-4 ${
+                    updateInfo?.hasUpdate ? 'text-emerald-400' : 'text-indigo-400'
+                  } ${isCheckingUpdate ? 'animate-spin' : ''}`}
+                />
+                <span>Atualização do Aplicativo</span>
               </div>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold">
-                {isInstalled ? 'Instalado' : 'Disponível'}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-900/90 text-slate-300 border border-slate-700 font-mono font-bold">
+                  v{APP_VERSION}
+                </span>
+                <span
+                  className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
+                    updateInfo?.hasUpdate
+                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 animate-pulse'
+                      : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
+                  }`}
+                >
+                  {updateInfo?.hasUpdate
+                    ? `Nova v${updateInfo.latestVersion}`
+                    : isNativeAndroid
+                    ? 'Android'
+                    : 'Atualizado'}
+                </span>
+              </div>
             </div>
-            <p className="text-[11px] text-slate-300 leading-relaxed">
-              Instale o Contas em Dia diretamente na tela inicial do seu celular para abrir em tela cheia e ter acesso instantâneo.
-            </p>
-            <button
-              type="button"
-              onClick={() => setIsPWAInstallOpen(true)}
-              className="w-full py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-indigo-600/20 active:scale-95 transition-all"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>{isInstalled ? 'Ver Detalhes do App' : 'Instalar / Baixar Aplicativo'}</span>
-            </button>
+
+            {updateInfo?.hasUpdate ? (
+              <div className="space-y-2">
+                <div className="p-2.5 rounded-lg bg-slate-900/70 border border-emerald-500/30 space-y-1">
+                  <p className="text-emerald-300 font-bold text-xs flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Nova atualização disponível: v{updateInfo.latestVersion}</span>
+                  </p>
+                  {updateInfo.releaseNotes ? (
+                    <p className="text-[11px] text-slate-300 whitespace-pre-line leading-relaxed max-h-24 overflow-y-auto">
+                      {updateInfo.releaseNotes}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-slate-300 leading-relaxed">
+                      Baixe a nova versão e instale por cima do aplicativo atual sem perder nenhum dado.
+                    </p>
+                  )}
+                  {updateInfo.apkSizeBytes ? (
+                    <p className="text-[10px] text-slate-400">
+                      Arquivo: {updateInfo.apkFileName || 'Contas-em-Dia.apk'} ({formatBytes(updateInfo.apkSizeBytes)})
+                    </p>
+                  ) : null}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleDownloadUpdate}
+                  className="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-emerald-600/30 active:scale-95 transition-all cursor-pointer"
+                >
+                  <ArrowDownToLine className="w-4 h-4" />
+                  <span>Atualizar Aplicativo (v{updateInfo.latestVersion})</span>
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {updateError ? (
+                  <p className="text-[11px] text-amber-300 flex items-center gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{updateError}</span>
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-slate-300 flex items-center gap-1.5 leading-relaxed">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span>
+                      {isCheckingUpdate
+                        ? 'Verificando se há nova versão disponível no GitHub...'
+                        : `Seu aplicativo está na versão mais recente (v${APP_VERSION}).${
+                            lastCheckedAt ? ` Verificado às ${lastCheckedAt}.` : ''
+                          }`}
+                    </span>
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  disabled={isCheckingUpdate}
+                  onClick={() => handleCheckUpdates(false)}
+                  className="w-full py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 font-semibold text-xs flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-60 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 text-indigo-400 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
+                  <span>{isCheckingUpdate ? 'Verificando...' : 'Verificar Atualizações'}</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Form Financial Settings */}
@@ -492,6 +634,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </button>
             )}
 
+            {/* Informações, Dicas & Guia do App */}
+            {onOpenAppInfo && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenAppInfo();
+                }}
+                className="w-full p-2.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-indigo-500/30 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-2">
+                  <Info className="w-3.5 h-3.5 text-sky-400" />
+                  <span>Informações, Dicas & Guia do App</span>
+                </div>
+                <span className="text-[10px] text-sky-300 bg-sky-500/15 px-2 py-0.5 rounded-full font-bold border border-sky-500/30">
+                  Ver
+                </span>
+              </button>
+            )}
+
             {/* What's New / Novidades da Versão */}
             {onOpenWhatsNew && (
               <button
@@ -507,7 +669,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <span>Novidades da Versão (O que há de novo)</span>
                 </div>
                 <span className="text-[10px] text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded-full font-bold border border-amber-500/30">
-                  v2.4
+                  v{APP_VERSION}
                 </span>
               </button>
             )}
@@ -664,12 +826,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       <ChangePinModal
         isOpen={isChangePinOpen}
         onClose={() => setIsChangePinOpen(false)}
-      />
-
-      {/* PWA Install Modal */}
-      <PWAInstallModal
-        isOpen={isPWAInstallOpen}
-        onClose={() => setIsPWAInstallOpen(false)}
       />
 
       {/* Central de Erros & Diagnóstico TI */}

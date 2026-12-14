@@ -36,6 +36,13 @@ if (!noBump) {
   console.log(`Building Android v${versionName} (versionCode ${versionCode})`);
 }
 
+const appVersionFile = path.join(rootDir, 'src', 'lib', 'appVersion.ts');
+fs.writeFileSync(
+  appVersionFile,
+  `// Auto-synced with android/app/build.gradle by scripts/build-apk.mjs\nexport const APP_VERSION = '${versionName}';\nexport const APP_VERSION_CODE = ${versionCode};\nexport const GITHUB_REPO = 'Novaesweb/Mia-conta-';\n`,
+  'utf8',
+);
+
 const javaCandidates = [
   'E:\\Imagens1\\jbr',
   'C:\\Program Files\\Android\\Android Studio\\jbr',
