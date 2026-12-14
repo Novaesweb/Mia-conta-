@@ -79,6 +79,7 @@ import { ApprovalPanelModal } from './components/ApprovalPanelModal';
 import { DueRemindersModal } from './components/DueRemindersModal';
 import { WhatsNewModal, WHATS_NEW_STORAGE_KEY } from './components/WhatsNewModal';
 import { AppInfoModal } from './components/AppInfoModal';
+import { AppUpdatePromptModal } from './components/AppUpdatePromptModal';
 import { DeleteInstallmentConfirmModal } from './components/DeleteInstallmentConfirmModal';
 import { NotificationPermissionPrompt } from './components/NotificationPermissionPrompt';
 import {
@@ -91,8 +92,8 @@ import {
   formatDisplayDate,
 } from './lib/notifications';
 import { formatBRL } from './lib/constants';
-import { AppUpdateInfo, checkForAppUpdate } from './lib/appUpdater';
-import { initAndroidStatusBar, registerAndroidBackButton } from './lib/androidNative';
+import { AppUpdateInfo, checkForAppUpdate, subscribeToAppUpdate } from './lib/appUpdater';
+import { initAndroidStatusBar, registerAndroidBackButton, registerAndroidAppResume } from './lib/androidNative';
 
 export default function App() {
   // Session & Authentication State
@@ -119,16 +120,33 @@ export default function App() {
   const [isAppInfoOpen, setIsAppInfoOpen] = useState(false);
   const [appUpdateInfo, setAppUpdateInfo] = useState<AppUpdateInfo | null>(null);
   const [isUpdateBannerDismissed, setIsUpdateBannerDismissed] = useState(false);
+  const [dismissedUpdateVersion, setDismissedUpdateVersion] = useState<string | null>(null);
 
   useEffect(() => {
     initAndroidStatusBar();
+
+    const handleIncomingUpdate = (info: AppUpdateInfo) => {
+      setAppUpdateInfo(info);
+      if (info.hasUpdate) {
+        setIsUpdateBannerDismissed(false);
+      }
+    };
+
     checkForAppUpdate()
-      .then((info) => {
-        setAppUpdateInfo(info);
-      })
-      .catch(() => {
-        // Silent background check
-      });
+      .then(handleIncomingUpdate)
+      .catch(() => {});
+
+    const unsubRealtime = subscribeToAppUpdate(handleIncomingUpdate);
+    const unsubResume = registerAndroidAppResume(() => {
+      checkForAppUpdate()
+        .then(handleIncomingUpdate)
+        .catch(() => {});
+    });
+
+    return () => {
+      unsubRealtime();
+      unsubResume();
+    };
   }, []);
   const prevPendingCountRef = useRef<number>(0);
 
@@ -1568,6 +1586,20 @@ export default function App() {
         isOpen={isAppInfoOpen}
         onClose={() => setIsAppInfoOpen(false)}
         onOpenUpdates={() => setIsSettingsModalOpen(true)}
+      />
+
+      {/* Automatic Update Prompt Pop-up (Triggers on open, resume, or live in real time) */}
+      <AppUpdatePromptModal
+        updateInfo={appUpdateInfo}
+        isOpen={Boolean(
+          appUpdateInfo?.hasUpdate &&
+          dismissedUpdateVersion !== appUpdateInfo.latestVersion
+        )}
+        onDismiss={() => {
+          if (appUpdateInfo?.latestVersion) {
+            setDismissedUpdateVersion(appUpdateInfo.latestVersion);
+          }
+        }}
       />
 
       <NotificationPermissionPrompt />

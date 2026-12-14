@@ -41,3 +41,35 @@ export function registerAndroidBackButton(onBackPress: () => boolean): () => voi
     listenerHandle?.remove().catch(() => {});
   };
 }
+
+export function registerAndroidAppResume(onResume: () => void): () => void {
+  if (!Capacitor.isNativePlatform()) {
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        onResume();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }
+
+  let removed = false;
+  let listenerHandle: { remove: () => Promise<void> } | null = null;
+
+  CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+    if (isActive) {
+      onResume();
+    }
+  }).then((handle) => {
+    if (removed) {
+      handle.remove().catch(() => {});
+    } else {
+      listenerHandle = handle;
+    }
+  });
+
+  return () => {
+    removed = true;
+    listenerHandle?.remove().catch(() => {});
+  };
+}

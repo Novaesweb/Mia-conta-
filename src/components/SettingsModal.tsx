@@ -33,6 +33,7 @@ import {
   checkForAppUpdate,
   formatBytes,
   isAndroidNativeApp,
+  publishAppUpdateConfig,
   triggerAppUpdateDownload,
 } from '../lib/appUpdater';
 import { UserFinancialSettings } from '../types';
@@ -110,7 +111,41 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
+  const [showPublishForm, setShowPublishForm] = useState(false);
+  const [pubVersion, setPubVersion] = useState('');
+  const [pubUrl, setPubUrl] = useState('');
+  const [pubNotes, setPubNotes] = useState('');
+  const [isPublishingUpdate, setIsPublishingUpdate] = useState(false);
   const isNativeAndroid = isAndroidNativeApp();
+
+  const handlePublishUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pubVersion.trim() || !pubUrl.trim()) {
+      toast.error('Preencha a versão (ex.: 1.0.3) e o link do APK.');
+      return;
+    }
+    setIsPublishingUpdate(true);
+    try {
+      await publishAppUpdateConfig({
+        latestVersion: pubVersion,
+        downloadUrl: pubUrl,
+        releaseNotes: pubNotes,
+      });
+      toast.success(`Atualização v${pubVersion.replace(/^v/i, '')} disparada para todos os celulares!`, {
+        icon: '🚀',
+        duration: 5000,
+      });
+      setShowPublishForm(false);
+      setPubVersion('');
+      setPubUrl('');
+      setPubNotes('');
+      await handleCheckUpdates(true);
+    } catch {
+      toast.error('Erro ao publicar atualização no Firebase.');
+    } finally {
+      setIsPublishingUpdate(false);
+    }
+  };
 
   useEffect(() => {
     if (initialUpdateInfo) {
@@ -135,7 +170,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         }
       }
     } catch {
-      setUpdateError('Não foi possível conectar ao GitHub para verificar atualizações.');
+      setUpdateError('Sem conexão para verificar atualizações no momento.');
       if (!silent) {
         toast.error('Sem conexão para verificar atualizações.');
       }
@@ -368,7 +403,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                     <span>
                       {isCheckingUpdate
-                        ? 'Verificando se há nova versão disponível no GitHub...'
+                        ? 'Verificando se há nova versão disponível...'
                         : `Seu aplicativo está na versão mais recente (v${APP_VERSION}).${
                             lastCheckedAt ? ` Verificado às ${lastCheckedAt}.` : ''
                           }`}
@@ -385,6 +420,52 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <RefreshCw className={`w-3.5 h-3.5 text-indigo-400 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
                   <span>{isCheckingUpdate ? 'Verificando...' : 'Verificar Atualizações'}</span>
                 </button>
+              </div>
+            )}
+
+            {isAdmin && (
+              <div className="pt-2 border-t border-slate-700/60 space-y-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPublishForm((v) => !v)}
+                  className="w-full text-[11px] font-bold text-amber-300 hover:text-amber-200 flex items-center justify-between cursor-pointer"
+                >
+                  <span>👑 Enviar aviso de nova versão para celulares</span>
+                  <span>{showPublishForm ? 'Fechar' : 'Abrir'}</span>
+                </button>
+
+                {showPublishForm && (
+                  <form onSubmit={handlePublishUpdate} className="space-y-2 pt-1">
+                    <input
+                      type="text"
+                      value={pubVersion}
+                      onChange={(e) => setPubVersion(e.target.value)}
+                      placeholder="Nova versão (ex.: 1.0.3)"
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                    />
+                    <input
+                      type="url"
+                      value={pubUrl}
+                      onChange={(e) => setPubUrl(e.target.value)}
+                      placeholder="Link direto do novo APK (Drive, GitHub, etc.)"
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                    />
+                    <textarea
+                      rows={2}
+                      value={pubNotes}
+                      onChange={(e) => setPubNotes(e.target.value)}
+                      placeholder="Novidades desta versão (opcional)"
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                    />
+                    <button
+                      type="submit"
+                      disabled={isPublishingUpdate}
+                      className="w-full py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition-all disabled:opacity-60 cursor-pointer"
+                    >
+                      {isPublishingUpdate ? 'Enviando aviso...' : 'Disparar Atualização Agora'}
+                    </button>
+                  </form>
+                )}
               </div>
             )}
           </div>
