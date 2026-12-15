@@ -7,7 +7,7 @@ import {
   MORNING_REMINDER_PHRASES,
 } from './constants';
 
-const ANDROID_NOTIF_CHANNEL_ID = 'contas_em_dia_alerts';
+const ANDROID_NOTIF_CHANNEL_ID = 'contas_em_dia_lockscreen_v2';
 let cachedNativePermission: NotificationPermission = 'default';
 let nativeChannelReady = false;
 
@@ -16,8 +16,8 @@ async function ensureAndroidNotificationChannel(): Promise<void> {
   try {
     await LocalNotifications.createChannel({
       id: ANDROID_NOTIF_CHANNEL_ID,
-      name: 'Alertas e Lembretes de Contas',
-      description: 'Avisos de vencimento, lembretes de 3 dias antes e frases diárias do Contas em Dia',
+      name: 'Contas em Dia — Alertas e Vencimentos',
+      description: 'Avisos na tela bloqueada, lembretes 3 dias antes e vencimentos do dia',
       importance: 5,
       visibility: 1,
       vibration: true,
@@ -30,13 +30,58 @@ async function ensureAndroidNotificationChannel(): Promise<void> {
   }
 }
 
+export async function refreshNativeNotificationPermission(): Promise<NotificationPermission | 'unsupported'> {
+  if (typeof window === 'undefined') return 'unsupported';
+  if (!Capacitor.isNativePlatform()) {
+    return getNotificationPermissionStatus();
+  }
+  try {
+    await ensureAndroidNotificationChannel();
+    const status = await LocalNotifications.checkPermissions();
+    cachedNativePermission =
+      status.display === 'granted' ? 'granted' : status.display === 'denied' ? 'denied' : 'default';
+    return cachedNativePermission;
+  } catch {
+    return cachedNativePermission;
+  }
+}
+
+export async function getExactAlarmPermissionStatus(): Promise<'granted' | 'denied' | 'unsupported'> {
+  if (typeof window === 'undefined' || !Capacitor.isNativePlatform()) return 'unsupported';
+  try {
+    const res = await LocalNotifications.checkExactNotificationSetting();
+    return res.exact_alarm === 'granted' ? 'granted' : 'denied';
+  } catch {
+    return 'unsupported';
+  }
+}
+
+export async function openExactAlarmSettings(): Promise<'granted' | 'denied' | 'unsupported'> {
+  if (typeof window === 'undefined' || !Capacitor.isNativePlatform()) return 'unsupported';
+  try {
+    const res = await LocalNotifications.changeExactNotificationSetting();
+    return res.exact_alarm === 'granted' ? 'granted' : 'denied';
+  } catch {
+    return 'unsupported';
+  }
+}
+
+async function ensureNativePermissionGranted(): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  await ensureAndroidNotificationChannel();
+  const current = await refreshNativeNotificationPermission();
+  if (current === 'granted') return true;
+  try {
+    const requested = await LocalNotifications.requestPermissions();
+    cachedNativePermission = requested.display === 'granted' ? 'granted' : 'denied';
+    return cachedNativePermission === 'granted';
+  } catch {
+    return false;
+  }
+}
+
 if (typeof window !== 'undefined' && Capacitor.isNativePlatform()) {
-  ensureAndroidNotificationChannel();
-  LocalNotifications.checkPermissions()
-    .then((status) => {
-      cachedNativePermission = status.display === 'granted' ? 'granted' : status.display === 'denied' ? 'denied' : 'default';
-    })
-    .catch(() => {});
+  refreshNativeNotificationPermission();
 }
 
 const NOTIFIED_STORAGE_KEY_PREFIX = 'contas_notified_due_v1_';
@@ -118,6 +163,8 @@ export function syncUpcomingBillsToServiceWorker(expenses: Expense[]) {
           body: string;
           channelId: string;
           smallIcon: string;
+          iconColor: string;
+          sound: string;
           schedule: { at: Date; allowWhileIdle: boolean };
         }> = [];
 
@@ -139,7 +186,9 @@ export function syncUpcomingBillsToServiceWorker(expenses: Expense[]) {
               title: `⏰ Falta 3 dias: ${bill.description}`,
               body: `Valor de ${formatBRL(bill.amount)} vence em ${formatDisplayDate(bill.dueDate)}. Organize-se para pagar sem juros!`,
               channelId: ANDROID_NOTIF_CHANNEL_ID,
-              smallIcon: 'ic_launcher',
+              smallIcon: 'ic_stat_contas',
+              iconColor: '#6332ec',
+              sound: '',
               schedule: { at: threeDaysBefore, allowWhileIdle: true },
             });
           }
@@ -152,7 +201,9 @@ export function syncUpcomingBillsToServiceWorker(expenses: Expense[]) {
               title: `🚨 Vence HOJE: ${bill.description}`,
               body: `Lembrete: ${bill.description} (${formatBRL(bill.amount)}) vence hoje. Toque para conferir no Contas em Dia!`,
               channelId: ANDROID_NOTIF_CHANNEL_ID,
-              smallIcon: 'ic_launcher',
+              smallIcon: 'ic_stat_contas',
+              iconColor: '#6332ec',
+              sound: '',
               schedule: { at: dueDayMorning, allowWhileIdle: true },
             });
           }
@@ -370,22 +421,26 @@ export function sendBrowserNotification(title: string, options?: ExtendedNotific
   if (typeof window === 'undefined') return;
 
   if (Capacitor.isNativePlatform()) {
-    if (cachedNativePermission !== 'granted') return;
     const notifId = Math.floor(Date.now() % 2147483000);
-    ensureAndroidNotificationChannel().then(() =>
-      LocalNotifications.schedule({
-        notifications: [
-          {
-            id: notifId,
-            title,
-            body: options?.body || '',
-            channelId: ANDROID_NOTIF_CHANNEL_ID,
-            schedule: { at: new Date(Date.now() + 300), allowWhileIdle: true },
-            smallIcon: 'ic_launcher',
-          },
-        ],
+    ensureNativePermissionGranted()
+      .then((granted) => {
+        if (!granted) return;
+        return LocalNotifications.schedule({
+          notifications: [
+            {
+              id: notifId,
+              title,
+              body: options?.body || '',
+              channelId: ANDROID_NOTIF_CHANNEL_ID,
+              smallIcon: 'ic_stat_contas',
+              iconColor: '#6332ec',
+              sound: '',
+              schedule: { at: new Date(Date.now() + 400), allowWhileIdle: true },
+            },
+          ],
+        });
       })
-    ).catch(() => {});
+      .catch(() => {});
     return;
   }
 
@@ -429,21 +484,24 @@ export function sendBrowserNotification(title: string, options?: ExtendedNotific
 export function scheduleLockScreenTest(delaySeconds: number = 5): Promise<void> {
   if (typeof window !== 'undefined' && Capacitor.isNativePlatform()) {
     const notifId = Math.floor(Date.now() % 2147483000);
-    return ensureAndroidNotificationChannel()
-      .then(() =>
-        LocalNotifications.schedule({
+    return ensureNativePermissionGranted()
+      .then((granted) => {
+        if (!granted) return;
+        return LocalNotifications.schedule({
           notifications: [
             {
               id: notifId,
-              title: '📲 Teste de Tela Bloqueada — Contas em Dia',
-              body: 'Notificação nativa Android funcionando perfeitamente mesmo com a tela bloqueada!',
+              title: '📲 Contas em Dia — Tela Bloqueada OK!',
+              body: 'Notificação nativa recebida com sucesso mesmo com o celular bloqueado! 🔔',
               channelId: ANDROID_NOTIF_CHANNEL_ID,
+              smallIcon: 'ic_stat_contas',
+              iconColor: '#6332ec',
+              sound: '',
               schedule: { at: new Date(Date.now() + delaySeconds * 1000), allowWhileIdle: true },
-              smallIcon: 'ic_launcher',
             },
           ],
-        })
-      )
+        });
+      })
       .then(() => {})
       .catch(() => {});
   }

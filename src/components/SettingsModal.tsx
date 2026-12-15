@@ -46,6 +46,9 @@ import {
 import {
   requestBrowserNotificationPermission,
   getNotificationPermissionStatus,
+  refreshNativeNotificationPermission,
+  getExactAlarmPermissionStatus,
+  openExactAlarmSettings,
   sendBrowserNotification,
   playNotificationSound,
   notifyMorningReminder,
@@ -102,6 +105,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [isErrorLogOpen, setIsErrorLogOpen] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [notifStatus, setNotifStatus] = useState<string>(() => getNotificationPermissionStatus());
+  const [exactAlarmStatus, setExactAlarmStatus] = useState<'granted' | 'denied' | 'unsupported'>('unsupported');
 
   const [isBioSupported, setIsBioSupported] = useState(false);
   const [isBioEnabled, setIsBioEnabled] = useState(false);
@@ -191,7 +195,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      setNotifStatus(getNotificationPermissionStatus());
+      refreshNativeNotificationPermission().then((status) => setNotifStatus(status));
+      getExactAlarmPermissionStatus().then((status) => setExactAlarmStatus(status));
       isBiometricsSupported().then((supported) => {
         setIsBioSupported(supported);
         setIsBioEnabled(isBiometricsEnabled());
@@ -201,6 +206,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       }
     }
   }, [isOpen]);
+
+  const handleOpenExactAlarm = async () => {
+    const res = await openExactAlarmSettings();
+    setExactAlarmStatus(res);
+    if (res === 'granted') {
+      toast.success('Alarmes exatos liberados para tela bloqueada!', { icon: '⏰' });
+    } else {
+      toast('Ative "Permitir definir alarmes e lembretes" para o Contas em Dia na tela do Android.', {
+        icon: '⚙️',
+        duration: 5000,
+      });
+    }
+  };
 
   const handleToggleBiometrics = () => {
     if (isBioEnabled) {
@@ -595,6 +613,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               >
                 <Bell className="w-3.5 h-3.5" />
                 <span>Ativar Notificações no Android</span>
+              </button>
+            )}
+
+            {isNativeAndroid && exactAlarmStatus === 'denied' && (
+              <button
+                type="button"
+                onClick={handleOpenExactAlarm}
+                className="w-full py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition-all cursor-pointer"
+              >
+                <Clock className="w-3.5 h-3.5 text-amber-600" />
+                <span>Liberar Alarmes na Tela Bloqueada (Android)</span>
               </button>
             )}
 
