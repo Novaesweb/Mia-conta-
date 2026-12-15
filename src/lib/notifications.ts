@@ -391,11 +391,22 @@ export async function requestBrowserNotificationPermission(): Promise<Notificati
 
 export function hasAskedNotificationPermission(): boolean {
   if (typeof window === 'undefined') return true;
+  if (localStorage.getItem(NOTIFICATION_PERMISSION_REQUESTED_KEY) === 'true') {
+    return true;
+  }
   if (Capacitor.isNativePlatform()) {
-    return cachedNativePermission !== 'default' || !!localStorage.getItem(NOTIFICATION_PERMISSION_REQUESTED_KEY);
+    return cachedNativePermission !== 'default';
   }
   if (!('Notification' in window)) return true;
-  return Notification.permission !== 'default' || !!localStorage.getItem(NOTIFICATION_PERMISSION_REQUESTED_KEY);
+  return Notification.permission !== 'default';
+}
+
+export function markNotificationPromptHandled(): void {
+  try {
+    localStorage.setItem(NOTIFICATION_PERMISSION_REQUESTED_KEY, 'true');
+  } catch {
+    // Ignore storage issues
+  }
 }
 
 export function getNotificationPermissionStatus(): NotificationPermission | 'unsupported' {
